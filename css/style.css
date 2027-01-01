@@ -54,3 +54,7 @@ input[type=text],input[type=number]{width:100%;min-height:44px;padding:8px 10px;
 @media(max-width:460px){#nav button{font-size:11.5px;padding:6px 0}#nav svg{width:21px;height:21px}}
 @media(max-height:620px) and (min-width:821px){#nav button{min-height:50px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.seatmap{width:100%;height:auto;max-height:180px;display:block;margin:.4rem 0}
+.dot{display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.45em}
+input[type=range]:disabled{opacity:.4}

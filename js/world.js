@@ -3,10 +3,10 @@ import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { buildPlane } from './plane.js';
 import { buildEngine } from './engine3d.js';
-import { base, isBig } from './sim.js';
+import { base, isBig, sizeOf } from './sim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), L = THREE.MathUtils.lerp, C = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
-const RZ = -150, LINE = [-26, 0, 26, -216, -190, -164, 189, 215, 241], PROTO = V(-78, 0, 0), BIG = [357, 402, 447], PBIG = 312;
+const RZ = -150, LINE = [-26, 0, 26, -216, -190, -164, 189, 215, 241], PROTO = V(-78, 0, 0), BIG = [357, 402, 447], PBIG = 312, MEGA = [657, 743, 829], PX = [-78, 312, 571], PZ = [33, 50, 102];
 const LOOKS = {
   klar: { top: 0x3f7fb8, low: 0xcfe2e6, sun: 0xfff0d2, si: 3.1, hi: 1.05, fog: 2600, cloud: .9 },
   wolkig: { top: 0x7f9cae, low: 0xd3dcdb, sun: 0xf4efe2, si: 2, hi: 1.3, fog: 1900, cloud: .96 },
@@ -18,7 +18,7 @@ const LOOKS = {
 export class World {
   constructor(canvas, lowQ) {
     this.low = lowQ; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = !lowQ; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02;
+    r.shadowMap.enabled = !lowQ; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02; r.localClippingEnabled = true;
     this.cam = new THREE.PerspectiveCamera(42, 1, .3, 6000); this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.5, minDistance: 6, maxDistance: 420 });
     this.ctl.addEventListener('start', () => { this.fly = null; });
     this.scene = new THREE.Scene(); this.studio = new THREE.Scene(); this.mode = 'werk'; this.clock = new THREE.Clock(); this.inset = { r: 0, b: 0 }; this.pool = new Map(); this.w = null; this.t = 0;
@@ -48,7 +48,7 @@ export class World {
 
     this.buildHall(s); this.buildSide(s);
     // Bäume, Hügel, Wolken
-    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (x > -290 && x < 500 && z > -170 && z < 190)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
+    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (x > -290 && x < 930 && z > -170 && z < 230)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .4, 3, 5), new THREE.MeshStandardMaterial({ color: 0x5d4a35 }), spots.length), crownG = new THREE.IcosahedronGeometry(2.7, 1); this.leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }); const cr = new THREE.InstancedMesh(crownG, this.leaf, spots.length), M = new THREE.Matrix4(), q0 = new THREE.Quaternion(), col = new THREE.Color();
     spots.forEach(([x, z, k], i) => { M.compose(V(x, 1.5 * k, z), q0, V(k, k, k)); tr.setMatrixAt(i, M); q0.setFromEuler(new THREE.Euler(0, i, 0)); M.compose(V(x, 5 * k, z), q0, V(k, k * (1.1 + (i % 3) * .2), k)); cr.setMatrixAt(i, M); cr.setColorAt(i, col.setHSL(.23 + R() * .07, .42, .13 + R() * .08)); }); s.add(tr, cr);
     const hillM = this.hill = new THREE.MeshStandardMaterial({ color: 0x7c8f66, roughness: 1, flatShading: true }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + R() * .2, q = 2100 + R() * 800, h = 130 + R() * 330, g = new THREE.ConeGeometry(420 + R() * 330, h, 9, 3), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const X = Math.round(p.getX(j)), Y = Math.round(p.getY(j)), Z = Math.round(p.getZ(j)), n = Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7 + i) * 43758.5, q1 = n - Math.floor(n); p.setXYZ(j, X + (q1 - .5) * 110, Y + (q1 - .5) * 60, Z + (q1 * 7 % 1 - .5) * 110); } g.computeVertexNormals(); const o = new THREE.Mesh(g, hillM); o.position.set(Math.cos(a) * q, h * .36, Math.sin(a) * q); s.add(o); }
@@ -100,12 +100,15 @@ export class World {
     let x = 0, z = 0, w = 20;
     if (h.b === 'montage') { x = h.n ? 215 : -190; w = 84; this.mkHall(0, 84, H); B(96, .1, 34, floor, 0, .02, 32); for (const k of [-13, 13]) B(.25, .02, 27, yel, k, .13, 0, H); for (const k of [-20, 7, 33]) B(1.6, 1.9, 1.3, yel, k, .95, 7, H); }
     if (h.b === 'gross') { x = 380; w = 188; this.mkHall(0, 130, H); for (const k of [-31, 0, 31]) B(.25, .02, 27, yel, k - 15.5, .13, 0, H); for (const k of [-58, -20, 12, 44]) { B(1.3, 2.6, 1.2, yel, k, 1.3, 8, H); B(1.2, 2, 1, trim, k + 4, 1, -11, H); } B(212, .1, 62, floor, 0, .02, 52); }
+    if (h.b === 'mega') { x = 700; w = 338; this.mkHall(0, 130, H); for (const k of [-33, 0, 33]) B(.25, .02, 27, yel, k - 16.5, .13, 0, H); for (const k of [-58, -24, 9, 42]) { B(.8, 1.6, .8, yel, k, .8, 8, H); B(.8, 1.3, .7, trim, k + 3, .65, -11, H); B(.8, 1.6, .8, yel, k + 16, .8, 9, H); } B(372, .1, 150, floor, 0, .02, 112); }
+    if (h.b === 'takt') { x = 503; z = 14; w = 40; block(40, 9, 26, 2, 1); for (const k of [-12, 0, 12]) { B(7, 5, .4, trim, k, 2.5, 13.2, H); B(5, .7, 14, iron, k, .5, 21, H); B(3.6, 1.8, 2.6, yel, k, 1.8, 20 + k * .3, H); } }
+    if (h.b === 'zentrum') { x = 190; z = 48; w = 34; block(34, 16, 15, 4, 1); B(6, 3.4, .4, trim, 0, 1.7, 7.6, H); B(9, .3, 3, iron, 0, 3.6, 8.6, H); B(10, 3, 8, trim, 8, 17.6, 0, H); }
     if (h.b === 'buero') { x = 57; z = -6; w = 16; block(16, 12, 12, 3, 1); B(4, 3, .4, trim, 0, 1.5, 6.1, H); B(6, .3, 2, iron, 0, 3.1, 7, H); }
     if (h.b === 'lager') { x = -113; z = -2; w = 24; block(24, 8, 26, 1); B(7, 5.5, .3, iron, 0, 2.75, 13.1, H); for (let i = 0; i < 5; i++) B(2, 1.5, 1.6, i % 2 ? yel : trim, -9 + i * 3, .75, 17); }
     if (h.b === 'kantine') { x = 57; z = 30; w = 15; block(15, 4.5, 10, 1, 1); for (let i = 0; i < 4; i++) { B(2, .1, 1, trim, -5 + i * 3.4, .8, 8); B(.15, .8, .15, iron, -5 + i * 3.4, .4, 8); } B(.9, 3, .9, wall, 5, 5.9, -3, H); }
     if (h.b === 'motoren') { x = 57; z = -58; w = 30; block(30, 9, 18, 1); B(6, 5, .3, iron, 0, 2.5, 9.1, H); B(2.4, 15, 2.4, trim, 11, 7.5, -3, H); B(2, 13, 2, trim, 7, 6.5, -5, H); const t = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.4, 7, 20, 1, true), iron); t.rotation.z = Math.PI / 2; t.position.set(-18, 2.6, 0); t.castShadow = true; H.add(t); }
     if (h.b === 'pruef') { x = -78; z = -44; w = 34; block(34, 10, 20, 1); B(12, 7, .3, iron, 0, 3.5, 10.1, H); B(1.4, 7, 1.4, trim, 13, 13, -4, H); }
-    const sc = h.b === 'gross' ? 1.45 : 1; H.scale.set(sc, sc, sc); g.add(H); g.position.set(x, 0, z); const cr = new THREE.Group(); B(.8, 26, .8, yel, w / 2 + 3, 13, -4, cr); B(30, .7, .7, yel, w / 2 - 7, 25, -4, cr); B(3, 1.6, 1.6, iron, w / 2 + 6, 24.4, -4, cr); B(.08, 12, .08, iron, w / 2 - 14, 18.6, -4, cr); for (let i = 0; i < 3; i++) B(w * .9, .12, .12, iron, 0, 3 + i * 3, 9, cr); g.add(cr);
+    const sc = h.b === 'gross' ? 1.45 : h.b === 'mega' ? 2.6 : 1; H.scale.set(sc, sc, sc); g.add(H); g.position.set(x, 0, z); const cr = new THREE.Group(); B(.8, 26, .8, yel, w / 2 + 3, 13, -4, cr); B(30, .7, .7, yel, w / 2 - 7, 25, -4, cr); B(3, 1.6, 1.6, iron, w / 2 + 6, 24.4, -4, cr); B(.08, 12, .08, iron, w / 2 - 14, 18.6, -4, cr); for (let i = 0; i < 3; i++) B(w * .9, .12, .12, iron, 0, 3 + i * 3, 9, cr); g.add(cr);
     this.scene.add(g); return { g, H, cr, x, z, w, sc };
   }
   // Kamera auf einen Neubau richten
@@ -115,12 +118,12 @@ export class World {
   /* ---------- Zeichensaal ---------- */
   buildStudio() {
     const s = this.studio; s.background = new THREE.Color(0x1d4468); s.fog = new THREE.Fog(0x1d4468, 50, 130); s.environmentIntensity = .75;
-    const k = new THREE.DirectionalLight(0xfff4e0, 2.6); k.position.set(14, 22, 16); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 }); k.shadow.bias = -.0005; k.shadow.normalBias = .04; const b = new THREE.DirectionalLight(0x9cc8f0, 1.3); b.position.set(-16, 9, -14); s.add(k, b, new THREE.HemisphereLight(0xcfe3f4, 0x1a3a58, .9));
-    const g1 = new THREE.GridHelper(200, 200, 0x3f6f98, 0x2f5f88), g2 = new THREE.GridHelper(200, 40, 0x6b9cc4, 0x4f82ac); g2.position.y = .004; s.add(g1, g2); const sh = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .32 })); sh.rotation.x = -Math.PI / 2; sh.receiveShadow = true; sh.position.y = .008; s.add(sh);
+    const k = new THREE.DirectionalLight(0xfff4e0, 2.6); k.position.set(14, 22, 16); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 }); k.shadow.bias = -.0005; k.shadow.normalBias = .04; const b = new THREE.DirectionalLight(0x9cc8f0, 1.3); b.position.set(-16, 9, -14); this.key = k; s.add(k, b, new THREE.HemisphereLight(0xcfe3f4, 0x1a3a58, .9));
+    const g1 = new THREE.GridHelper(200, 200, 0x3f6f98, 0x2f5f88), g2 = new THREE.GridHelper(200, 40, 0x6b9cc4, 0x4f82ac); g2.position.y = .004; this.grids = new THREE.Group(); this.grids.add(g1, g2); s.add(this.grids); const sh = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32 })); sh.rotation.x = -Math.PI / 2; sh.receiveShadow = true; sh.position.y = .008; s.add(sh);
     this.dims = new THREE.Group(); s.add(this.dims); this.wind = null;
   }
   label(t, size = 1) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.font = '600 44px "Barlow Condensed", sans-serif'; g.fillStyle = '#eaf3fa'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 128, 34); const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); o.scale.set(4 * size, size, 1); return o; }
-  setDesign(d, st, liv) {
+  setDesign(d, st, liv) { this.ddoor = d.door;
     this.clearEngine(); if (this.dp) { this.studio.remove(this.dp); this.dp.userData.dispose(); } const p = this.dp = buildPlane(d, liv); this.studio.add(p); this.ds = d;
     this.dims.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); this.dims.clear();
     const m = new THREE.LineBasicMaterial({ color: 0xbfd9ee }), ln = (...a) => { const g = new THREE.BufferGeometry().setFromPoints(a); this.dims.add(new THREE.LineSegments(g, m)); }, x1 = d.len * .4, x0 = x1 - d.len, z = d.span / 2 + 1.1, k = d.len / 11;
@@ -128,11 +131,13 @@ export class World {
     const xx = x0 - 1.4; ln(V(xx, .03, -d.span / 2), V(xx, .03, d.span / 2), V(xx - .4, .03, -d.span / 2), V(xx + .4, .03, -d.span / 2), V(xx - .4, .03, d.span / 2), V(xx + .4, .03, d.span / 2)); const b = this.label(d.span.toLocaleString('de-DE', { minimumFractionDigits: 1 }) + ' m', .9 * k); b.position.set(xx - .6, .5, 0); this.dims.add(b);
     // Schwerpunkt und Auftriebspunkt
     const mark = (x, c) => { const o = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 4), new THREE.MeshBasicMaterial({ color: c })); o.position.set(x1 - x * d.len, .25, 0); this.dims.add(o); const g = new THREE.BufferGeometry().setFromPoints([V(x1 - x * d.len, 0, 0), V(x1 - x * d.len, p.position.y + d.dia, 0)]); this.dims.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: .7 }))); }; mark(st.cg, 0xffb02e); mark(st.np, 0x7fe3ff);
-    if (this.doorOn) p.userData.door(true);
+    { const q = Math.max(d.len, d.span), f = this.studio.fog; f.near = Math.max(50, q * 1.5); f.far = Math.max(130, q * 4); const k = this.key, e = Math.max(25, q * .62); k.position.set(e * .6, e * .95, e * .7); Object.assign(k.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: e * 3.4 }); k.shadow.camera.updateProjectionMatrix(); this.grids.scale.setScalar(q > 40 ? 2 : 1); }
+    if (this.cabOn) p.userData.cabin(true); if (this.doorOn) p.userData.door(true);
     if (this.windOn) this.setWind(true);
   }
   // Tür zeigen: Kamera schwenkt auf die linke Seite
-  setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(!!on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55, c = on === 'cargo'; this.fly = { p: V(x - r * (c ? .55 : .25), r * .28 + 1, c ? r : -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
+  setCabin(on) { this.cabOn = on; if (!this.dp) return; this.dp.userData.cabin(on); if (on) { const u = this.ds, r = u.len; this.fly = { p: V(r * .1, r * .82 + 3, r * .55 + 1), t: V(0, 1, 0) }; } else this.goto('design'); }
+  setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(!!on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55, c = on === 'cargo'; this.fly = c && u && this.ddoor === 5 ? { p: V(u.len * .85, u.len * .22, u.len * .75), t: V(u.len * .2, 2, 0) } : { p: V(x - r * (c ? .55 : .25), r * .28 + 1, c ? r : -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
   // Triebwerk im Zeichensaal
   setEngine(d, e, liv) { this.clearEngine(); this.en = buildEngine(d, e, liv.color, liv.color2); this.studio.add(this.en); if (this.dp) this.dp.visible = false; this.dims.visible = false; if (this.wind) this.setWind(false); }
   clearEngine() { if (!this.en) return; this.studio.remove(this.en); this.en.userData.dispose(); this.en = null; if (this.dp) this.dp.visible = true; this.dims.visible = true; }
@@ -170,11 +175,11 @@ export class World {
     const want = new Map(), put = (k, m, p, x, z, ry, grp) => want.set(k, { m, p, x, z, ry, grp });
     // Umbau: erst altes Flugzeug, dann grundiert, dann neu lackiert
     const conv = (k, m, p, x, z, ry, grp) => p < .3 ? put(k + 'a', { id: m.id, d: base(S, m.ref).d, old: oldLiv(S, m.ref) }, 1, x, z, ry, grp) : p < .78 ? put(k + 'b', m, .82, x, z, ry, grp) : put(k + 'c', m, 1, x, z, ry, grp);
-    S.line.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, LINE[i], 0, 0, this.line); }); S.big?.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, BIG[i], 0, 0, this.line); });
-    const last = [...S.models].reverse().find(m => ['dev', 'proto', 'test', 'cert'].includes(m.phase)); this.bigProto = !!last && isBig(last.d);
-    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) (m.kit ? conv : put)('p' + m.id, m, m.p * .999, isBig(m.d) ? PBIG : PROTO.x, 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, isBig(m.d) ? PBIG : -78 + (m.id % 2) * 4, isBig(m.d) ? 50 : 33, -.5, this.stand); });
-    let i = 0, b = 0; for (const m of S.models) if (isBig(m.d)) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && b < 3; k++) put('s' + m.id + k, m, 1, 365 + b++ * 42, 52, -.5, this.park); } else for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
-    S.frames.slice(0, 5 - i).forEach((f, j) => put('f' + f.id, { id: f.id, d: base(S, f.ref).d, old: oldLiv(S, f.ref) }, 1, 44 - j * 24, 31, -.6, this.park));
+    S.line.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, LINE[i], 0, 0, this.line); }); S.big?.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, BIG[i], 0, 0, this.line); }); S.mega?.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, MEGA[i], 0, 0, this.line); });
+    const last = [...S.models].reverse().find(m => ['dev', 'proto', 'test', 'cert'].includes(m.phase)); this.bigProto = last ? sizeOf(last.d) : 0;
+    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) (m.kit ? conv : put)('p' + m.id, m, m.p * .999, PX[sizeOf(m.d)], 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, PX[sizeOf(m.d)] + (m.id % 2) * 3, PZ[sizeOf(m.d)], -.5, this.stand); });
+    let i = 0, b = 0, c2 = 0; for (const m of S.models) if (sizeOf(m.d) === 2) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && c2 < 3; k++) put('s' + m.id + k, m, 1, 672 + c2++ * 84, 112, -.5, this.park); } else if (isBig(m.d)) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && b < 3; k++) put('s' + m.id + k, m, 1, 365 + b++ * 42, 52, -.5, this.park); } else for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
+    S.frames.filter(f => !isBig(base(S, f.ref).d)).slice(0, 5 - i).forEach((f, j) => put('f' + f.id, { id: f.id, d: base(S, f.ref).d, old: oldLiv(S, f.ref) }, 1, 44 - j * 24, 31, -.6, this.park));
     for (const [k, o] of this.pool) if (!want.has(k) || want.get(k).grp !== o.grp) { o.grp.remove(o.g); o.g.userData.dispose(); this.pool.delete(k); }
     for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...(w.m.old || liv), reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1 }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
       o.tx = w.x + w.m.d.len * .1; o.g.position.z = w.z; o.g.rotation.y = w.ry; const q = Math.floor(w.p * 60); if (q !== o.st) { o.st = q; o.g.userData.stage(w.p >= 1 ? 1 : w.p); } }
@@ -186,6 +191,7 @@ export class World {
     if (mode === 'engine') { const y = this.en ? this.en.position.y : 2; t = V(0, y, 0); p = V(5.6, y + 2.8, 10.2); } else
     if (mode === 'design' && this.ds) { d = Math.max(this.ds.span, this.ds.len) * 1.72; t = V(0, 1.4, 0); p = V(d * .72, d * .42, d * .72); }
     else if (mode === 'bau') { t = V(-62, 0, -10); p = V(0, 150, 262); }
+    else if (mode === 'proto' && this.bigProto === 2) { t = V(585, 5, 30); p = V(680, 48, 205); }
     else if (mode === 'proto' && this.bigProto) { t = V(316, 3, 12); p = V(368, 27, 96); }
     else if (mode === 'proto') { t = V(-78, 2, 4); p = V(-52, 15, 44); }
     else { t = V(4, 3, -9); p = V(36, 32, 82); }
@@ -199,18 +205,18 @@ export class World {
   /* ---------- Testflug ---------- */
   // Bodentests: Biegetest, Kältetest, Evakuierung
   startGround(m, liv, test, cond, result, done) {
-    this.keep = this.w; this.setWeather(cond); const g = buildPlane(m.d, { ...liv, reg: 'EF-' + String(m.id).padStart(3, '0') }), x = new THREE.Group(); this.air.add(g, x); g.position.set(-20, g.position.y, 40); const yel = new THREE.MeshStandardMaterial({ color: 0xe8b62c, roughness: .7 }), u = g.userData, hs = u.span / 2, f = { g, x, gy: g.position.y, ground: test, t: 0, T: { biege: 15, kaelte: 14, evak: 17 }[test], test, cond, result, done, spd: 0, thr: 0, pos: V(0, 0, 0), ppl: [], jk: [] };
+    this.keep = this.w; this.setWeather(cond); const g = buildPlane(m.d, { ...liv, reg: 'EF-' + String(m.id).padStart(3, '0') }), x = new THREE.Group(); this.air.add(g, x); const cx = sizeOf(m.d) === 2 ? 585 : -20, cz = sizeOf(m.d) === 2 ? 112 : 40; g.position.set(cx, g.position.y, cz); const yel = new THREE.MeshStandardMaterial({ color: 0xe8b62c, roughness: .7 }), u = g.userData, hs = u.span / 2, f = { g, x, cz, gy: g.position.y, ground: test, t: 0, T: { biege: 15, kaelte: 14, evak: 17 }[test], test, cond, result, done, spd: 0, thr: 0, pos: V(0, 0, 0), ppl: [], jk: [] };
     if (test === 'biege') for (const s of [1, -1]) for (const k of [.45, .7, .95]) { const o = new THREE.Mesh(new THREE.BoxGeometry(.5, 1, .5), yel); o.castShadow = true; o.userData = { z: s * hs * k, k }; x.add(o); f.jk.push(o); }
-    if (test === 'evak') { u.door(true); const d = u.doorAt, run = d.y + f.gy, mat = [0x3d5c74, 0x8a5a3a, 0x5b6b4a, 0xb8442e, 0xd8d2c0].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 })), sk = new THREE.MeshStandardMaterial({ color: 0xd6a47e }), bg = new THREE.CapsuleGeometry(.24, .9, 3, 8), hg = new THREE.SphereGeometry(.17, 10, 8); f.d = { x: g.position.x + d.x, y: run, z: d.z, run: run * 1.25 };
-      const len = Math.hypot(run, f.d.run), sl = new THREE.Mesh(new THREE.BoxGeometry(1.1, .22, len), yel); sl.castShadow = true; sl.position.set(f.d.x, run / 2, 40 - d.z - f.d.run / 2); sl.rotation.x = -Math.atan2(run, f.d.run); x.add(sl);
+    if (sizeOf(m.d) === 2) this.stand.visible = false; if (test === 'evak') { u.door('evak'); const d = u.doorAt, run = d.y + f.gy, mat = [0x3d5c74, 0x8a5a3a, 0x5b6b4a, 0xb8442e, 0xd8d2c0].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 })), sk = new THREE.MeshStandardMaterial({ color: 0xd6a47e }), bg = new THREE.CapsuleGeometry(.24, .9, 3, 8), hg = new THREE.SphereGeometry(.17, 10, 8); f.d = { x: g.position.x + d.x, y: run, z: d.z, run: run * 1.25 };
+      const len = Math.hypot(run, f.d.run), sl = new THREE.Mesh(new THREE.BoxGeometry(1.1, .22, len), yel); sl.castShadow = true; sl.position.set(f.d.x, run / 2, cz - d.z - f.d.run / 2); sl.rotation.x = -Math.atan2(run, f.d.run); x.add(sl);
       for (let i = 0; i < 26; i++) { const p = new THREE.Group(), b = new THREE.Mesh(bg, mat[i % 5]), h = new THREE.Mesh(hg, sk); b.position.y = .75; h.position.y = 1.55; b.castShadow = true; p.add(b, h); p.visible = false; p.userData = { a: (i % 9 - 4) * .22, s: i }; x.add(p); f.ppl.push(p); } }
     this.flight = f; this.ctl.enabled = false; this.view(); if (test === 'kaelte') this.snd?.(true);
   }
   stepGround(dt) {
     const f = this.flight, g = f.g, u = g.userData, t = f.t += dt, c = this.cam, big = Math.max(u.len, u.span), bad = f.result !== 'ok', hs = u.span / 2; let a = .9 + t * .05, h = .3, r = 1.25;
-    if (f.test === 'biege') { const q = smooth(t, 2, 10.5), top = hs * .24, brk = bad && t > 9.5; let b = top * (brk ? .62 + .06 * Math.sin(t * 30) * Math.exp(-(t - 9.5) * 2) : q); if (t > 12 && !bad) b = top * (1 - smooth(t, 12, 15) * .9); u.bend(b + (t > 7 && !brk ? Math.sin(t * 40) * .008 : 0)); for (const o of f.jk) { const y = f.gy + u.wy + b * o.userData.k ** 2 - .12; o.scale.y = Math.max(.1, y); o.position.set(g.position.x + u.len * .4 - u.len * .46, y / 2, 40 + o.userData.z); } f.hud = `${Math.round(b / top * 150)} % Last`; a = .25 + t * .03; h = .16; }
+    if (f.test === 'biege') { const q = smooth(t, 2, 10.5), top = hs * .24, brk = bad && t > 9.5; let b = top * (brk ? .62 + .06 * Math.sin(t * 30) * Math.exp(-(t - 9.5) * 2) : q); if (t > 12 && !bad) b = top * (1 - smooth(t, 12, 15) * .9); u.bend(b + (t > 7 && !brk ? Math.sin(t * 40) * .008 : 0)); for (const o of f.jk) { const y = f.gy + u.wy + b * o.userData.k ** 2 - .12; o.scale.y = Math.max(.1, y); o.position.set(g.position.x + u.len * .4 - u.len * .46, y / 2, f.cz + o.userData.z); } f.hud = `${Math.round(b / top * 150)} % Last`; a = .25 + t * .03; h = .16; }
     if (f.test === 'kaelte') { f.thr = t < 5 ? 0 : t < 8 ? (bad ? (Math.sin(t * 9) > .2 ? .25 : 0) : .2 * smooth(t, 5, 8)) : bad ? .12 : smooth(t, 8, 11); u.spin(f.thr ? .1 + f.thr * .9 : 0); this.snd?.(f.thr > 0, f); f.hud = `−38 °C · ${f.thr > .5 ? 'läuft' : t < 5 ? 'eine Nacht im Frost' : 'Startversuch'}`; }
-    if (f.test === 'evak') { const d = f.d; let out = 0; for (const p of f.ppl) { const q = t - 1.5 - p.userData.s * (bad ? .55 : .42); p.visible = q > 0; if (q <= 0) continue; out++; const s = Math.min(1, q / 1.1); if (s < 1) p.position.set(d.x + p.userData.a * .5, d.y * (1 - s), 40 - d.z - d.run * s); else { const w = (q - 1.1) * 3.4; p.position.set(d.x + p.userData.a * (1 + w * .9), Math.abs(Math.sin(q * 11)) * .08, 40 - d.z - d.run - w); } } f.hud = `${Math.min(90, Math.round(t * (bad ? 5.6 : 4.7)))} s`; a = -2.35 + t * .03; h = .3; r = .95; }
+    if (f.test === 'evak') { const d = f.d; let out = 0; for (const p of f.ppl) { const q = t - 1.5 - p.userData.s * (bad ? .55 : .42); p.visible = q > 0; if (q <= 0) continue; out++; const s = Math.min(1, q / 1.1); if (s < 1) p.position.set(d.x + p.userData.a * .5, d.y * (1 - s), f.cz - d.z - d.run * s); else { const w = (q - 1.1) * 3.4; p.position.set(d.x + p.userData.a * (1 + w * .9), Math.abs(Math.sin(q * 11)) * .08, f.cz - d.z - d.run - w); } } f.hud = `${Math.min(90, Math.round(t * (bad ? 5.6 : 4.7)))} s`; a = -2.35 + t * .03; h = .3; r = .95; }
     const e = g.position; c.position.set(e.x + Math.cos(a) * big * r, Math.max(1.5, big * h), e.z + Math.sin(a) * big * r); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(e.x - (f.test === 'evak' ? u.len * .1 : 0), f.gy * .8, e.z); if (t >= f.T) this.endFlight();
   }
   startFlight(m, liv, test, cond, result, done) {
@@ -223,7 +229,7 @@ export class World {
     const curve = abort ? null : new THREE.CatmullRomCurve3(P, false, 'centripetal'); curve && (curve.arcLengthDivisions = 400);
     this.flight = { g, gy, rw, x0, lift, curve, len: curve?.getLength(), T, t: 0, test, cond, result, done, cut: -1, crash: result === 'crash', pos: V(0, 0, 0), bank: 0, spd: 0 }; if (this.flight.crash) this.flight.T = 27; this.ctl.enabled = false; this.view(); this.snd?.(true);
   }
-  endFlight() { const f = this.flight; if (!f) return; if (f.bench) return this.endBench(); this.flight = null; this.air.remove(f.g); if (f.x) { this.air.remove(f.x); f.x.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } f.g.userData.dispose(); this.setWeather(this.keep); this.cam.up.set(0, 1, 0); this.snd?.(false); this.goto('proto', true); this.view(); f.done(); }
+  endFlight() { const f = this.flight; if (!f) return; if (f.bench) return this.endBench(); this.flight = null; this.park.visible = this.stand.visible = true; this.air.remove(f.g); if (f.x) { this.air.remove(f.x); f.x.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } f.g.userData.dispose(); this.setWeather(this.keep); this.cam.up.set(0, 1, 0); this.snd?.(false); this.goto('proto', true); this.view(); f.done(); }
   stepFlight(dt) {
     if (this.flight.bench) return this.stepBench(dt); if (this.flight.ground) return this.stepGround(dt);
     const f = this.flight, g = f.g; f.t += dt; const t = f.t, pos = g.position, old = f.pos.copy(pos).clone(); let pitch = 0, bank = 0, yaw = 0, thr = 1;

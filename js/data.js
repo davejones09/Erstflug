@@ -24,8 +24,8 @@ export const DIFF = {
 export const MATERIALS = {
   holz: { name: 'Holz und Stoff', mass: .86, cost: .55, life: .5, time: .85, maxMtow: 2600, smooth: 1.06, text: 'Billig und leicht, hält aber nicht lange. Nur für Kleine.' },
   stahl: { name: 'Stahlrohr', mass: 1.17, cost: .72, life: .85, time: 1, maxMtow: 9000, smooth: 1.1, text: 'Sehr fest und günstig, aber schwer.' },
-  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 90000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
-  titan: { name: 'Titan', mass: .84, cost: 4.6, life: 1.45, time: 1.45, maxMtow: 400000, smooth: 1, needs: 'titan', text: 'Fest, leicht und hitzefest. Sehr teuer und aufwendig zu bauen.' },
+  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 500000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
+  titan: { name: 'Titan', mass: .84, cost: 4.6, life: 1.45, time: 1.45, maxMtow: 900000, smooth: 1, needs: 'titan', text: 'Fest, leicht und hitzefest. Sehr teuer und aufwendig zu bauen.' },
 };
 export const MAT_GROUPS = { rumpf: 'Rumpf', fluegel: 'Flügel', leitwerk: 'Leitwerk' };
 
@@ -38,6 +38,9 @@ export const ENGINES = {
   j14: { name: 'Falk J14', type: 'jet', kn: 14, mass: 210, price: 72000, sfc: 100, noise: 103, dia: .72, needs: 'strahl', text: 'Turbojet, klein, laut und durstig' },
   j40: { name: 'Falk J40', type: 'jet', kn: 42, mass: 1050, price: 165000, sfc: 88, noise: 109, dia: 1.02, needs: 'strahl', text: 'Turbojet für Regionaljets' },
   f16: { name: 'Vega F16', type: 'jet', kn: 17, mass: 330, price: 108000, sfc: 62, noise: 92, dia: .95, needs: 'mantel', text: 'Früher Turbofan, viel sparsamer und leiser' },
+  j75: { name: 'Falk J75', type: 'jet', kn: 76, mass: 1900, price: 285000, sfc: 84, noise: 113, dia: 1.2, needs: 'verkehr', text: 'Großer Turbojet der ersten Langstreckenjets' },
+  f95: { name: 'Vega F95', type: 'jet', kn: 94, mass: 2100, price: 410000, sfc: 56, noise: 100, dia: 1.6, needs: 'mantel', text: 'Turbofan für Kurz- und Mittelstrecke' },
+  f220: { name: 'Vega F220', type: 'jet', kn: 216, mass: 4050, price: 980000, sfc: 38, noise: 102, dia: 2.35, needs: 'grossraum', text: 'Riesiger Fan für Großraumflugzeuge' },
   f45: { name: 'Vega F45', type: 'jet', kn: 47, mass: 1180, price: 235000, sfc: 58, noise: 97, dia: 1.32, needs: 'mantel', text: 'Turbofan für Regionaljets' },
 };
 export const COCKPIT = [
@@ -53,6 +56,7 @@ export const CARGO = [
   { name: 'Großes Tor', f: 2, mass: 28, cost: 1300, text: 'Seitliches Frachttor, klappt nach oben auf.' },
   { name: 'Heckrampe', f: 2.4, mass: 90, cost: 3200, from: 1955, big: 1, high: 1, text: 'Fahrzeuge rollen direkt hinein. Nur für Hochdecker ab 1,50 m Durchmesser.' },
   { name: 'Unterflurluken', f: 2.3, mass: 36, cost: 2100, from: 1960, big: 1, text: 'Zwei Luken im Bauch wie bei modernen Airlinern: Fracht und Passagiere stören sich nicht.' },
+  { name: 'Bugtor', f: 3, mass: 1400, cost: 240000, from: 1967, big: 1, hump: 1, text: 'Die ganze Nase klappt hoch. Braucht das hochgesetzte Cockpit, dafür passt auch sperrige Ladung hinein.' },
 ];
 
 export const RESEARCH = {
@@ -70,6 +74,8 @@ export const RESEARCH = {
   pfeil: { branch: 'Aerodynamik', name: 'Pfeilflügel', effort: 2400, cost: 140000, needs: 'laminar', from: 1954, text: 'Pfeilung bis 35°: Jets fliegen damit deutlich schneller.' },
   turboprop: { branch: 'Antrieb und Technik', name: 'Turboprop', effort: 2600, cost: 160000, needs: 'lader', from: 1953, text: 'Schaltet die Orion T7 und T20 frei.' },
   strahl: { branch: 'Antrieb und Technik', name: 'Strahltriebwerk', effort: 5200, cost: 450000, needs: ['turboprop', 'fahrwerk', 'druckkabine'], from: 1956, text: 'Schaltet Turbojets frei. Das Jetzeitalter beginnt.' },
+  verkehr: { branch: 'Aerodynamik', name: 'Verkehrsflugzeuge', effort: 6500, cost: 1100000, needs: ['strahl', 'pfeil'], from: 1957, text: 'Rümpfe bis 48 m Länge und 200 Sitze. Schaltet die Falk J75 frei.' },
+  grossraum: { branch: 'Aerodynamik', name: 'Großraumflugzeuge', effort: 14000, cost: 4500000, needs: ['verkehr', 'mantel'], from: 1967, text: 'Zwei Gänge, bis 450 Sitze und Bugtor. Schaltet die Vega F220 frei.' },
   mantel: { branch: 'Antrieb und Technik', name: 'Mantelstrom', effort: 7500, cost: 900000, needs: 'strahl', from: 1963, text: 'Turbofans: rund 35 % weniger Verbrauch und viel leiser.' },
 };
 
@@ -113,6 +119,9 @@ export const SEGMENTS = {
   schule: { name: 'Flugschule', perYear: 13, runway: [420, 950], qty: [1, 4] },
   privat: { name: 'Privatkunde', perYear: 21, runway: [380, 1050], qty: [1, 1] },
   airline: { name: 'Kleine Airline', perYear: 5.5, runway: [600, 1700], qty: [1, 3] },
+  kurz: { name: 'Kurzstreckenairline', plural: 'Kurzstreckenairlines', perYear: 3.2, runway: [1500, 3000], qty: [2, 7], from: 1959 },
+  lang: { name: 'Langstreckenairline', plural: 'Langstreckenairlines', perYear: 2.2, runway: [2100, 4000], qty: [1, 5], from: 1958 },
+  gfracht: { name: 'Frachtairline', plural: 'Frachtairlines', perYear: 2.2, runway: [1800, 3900], qty: [1, 4], from: 1962 },
   regional: { name: 'Regionalairline', perYear: 3.6, runway: [1000, 2400], qty: [1, 4], from: 1952 },
   business: { name: 'Firmenkunde', perYear: 7, runway: [1000, 2300], qty: [1, 2], from: 1957 },
   fracht: { name: 'Frachtflieger', perYear: 5, runway: [700, 1700], qty: [1, 2] },
@@ -120,6 +129,9 @@ export const SEGMENTS = {
 export const NAMES = {
   schule: ['Flugschule Kranich', 'Fliegerclub Amsel', 'Flugschule Nordwind', 'Aeroclub Lindental', 'Akademie Himmelblau', 'Fliegerschule Habicht'],
   privat: ['Dr. Elsa Wagner', 'Fabrikant Holm', 'Familie Castell', 'Winzer Moreau', 'Architektin Sand', 'Landarzt Petri', 'Reeder Thomsen', 'Gräfin Almeda', 'Ingenieur Kosta'],
+  kurz: ['Mittelland Jet', 'Costa Jet', 'Nordstern Airlines', 'Ostmark International', 'Goldküsten Air', 'Perlen Airways'],
+  lang: ['Transglobe', 'Königlich Nordmark Airways', 'Perlenstadt International', 'Weststrand World', 'Aero Valdez Intercontinental'],
+  gfracht: ['Worldcargo', 'Brandner Luftfracht', 'Meridian Cargo', 'Hansen Overseas', 'Silva Heavy Lift'],
   regional: ['Aero Regional', 'Nordmark Luftverkehr', 'Costa Linien', 'Ostmark Air', 'Mittelland Express', 'Weststrand Airways'],
   business: ['Stahlwerke Holm', 'Bankhaus Castell', 'Reederei Thomsen', 'Filmstudio Almeda', 'Chemie Petri', 'Präsidialamt Valdez'],
   fracht: ['Güterflug Brandner', 'Eilfracht Nord', 'Luftcargo Silva', 'Postflug Meridian', 'Kontor Hansen'],
@@ -149,7 +161,7 @@ Object.assign(PROFILES, {
     d: { seats: 52, len: 26.5, dia: 2.8, nose: .6, tail: .6, span: 24.5, chord: 3.2, sweep: 16, wingPos: 'tief', wx: .46, tailType: 'T', engCount: 2, engPos: 'heck', engine: 'j40', fuel: 8600, cargo: 900, cockpit: 1, comfort: 1, door: 1, press: true, retract: true, win: 'oval', pdoor: 'treppe', shield: 'geteilt' } },
 });
 export const LIMITS_BIG = { seats: [2, 70, 1, ''], len: [6, 32, .1, 'm'], dia: [1, 3.3, .05, 'm'], span: [8, 36, .1, 'm'], chord: [1, 4.4, .05, 'm'], fuel: [50, 15000, 50, 'l'], cargo: [0, 4500, 20, 'kg'] };
-export const abreast = dia => dia >= 3.1 ? 5 : dia >= 2.55 ? 4 : dia >= 1.95 ? 3 : dia >= 1.1 ? 2 : 1;
+export const abreast = dia => dia >= 6.3 ? 10 : dia >= 5.8 ? 9 : dia >= 5.3 ? 8 : dia >= 4.9 ? 7 : dia >= 3.5 ? 6 : dia >= 3.1 ? 5 : dia >= 2.55 ? 4 : dia >= 1.95 ? 3 : dia >= 1.1 ? 2 : 1;
 export const LIMITS = {
   seats: [2, 19, 1, ''], len: [6, 18, .1, 'm'], dia: [1, 2.4, .05, 'm'], nose: [0, 1, .05, ''], tail: [0, 1, .05, ''],
   span: [8, 27, .1, 'm'], chord: [1, 3, .05, 'm'], sweep: [0, 20, 1, '°'], wx: [.2, .55, .005, ''], fuel: [50, 2400, 10, 'l'], cargo: [0, 1600, 10, 'kg'],
@@ -208,6 +220,9 @@ export const BUILDINGS = {
   montage: { name: 'Zweite Montagelinie', cost: 260000, days: 120, upkeep: 2600, max: 2, text: 'Drei weitere Stationen. Lohnt sich ab etwa 30 Arbeitern.' },
   buero: { name: 'Konstruktionsbüro', cost: 110000, days: 75, upkeep: 1100, text: 'Ingenieure arbeiten 25 % schneller, Platz für 50.' },
   lager: { name: 'Materiallager', cost: 70000, days: 50, upkeep: 600, text: 'Material 7 % günstiger, Knappheit trifft dich nicht.' },
+  zentrum: { name: 'Entwicklungszentrum', cost: 1800000, days: 200, upkeep: 15000, text: 'Platz für 120 weitere Ingenieure. Große Projekte bekommen größere Teams.' },
+  mega: { name: 'Endmontagewerk', cost: 4200000, days: 260, upkeep: 32000, text: 'Für Flugzeuge über 36 m Länge oder 38 m Spannweite. Riesige Halle mit drei Plätzen.' },
+  takt: { name: 'Taktstraße', cost: 1100000, days: 140, upkeep: 9000, after: 'gross', text: 'Zubringerhalle mit Förderbändern: Doppelt so viele Leute können an jedem Platz in Großhalle und Endmontagewerk arbeiten.' },
   gross: { name: 'Großhalle', cost: 420000, days: 150, upkeep: 5200, text: 'Prototypenstand und Montagelinie für Flugzeuge über 18 m Länge oder 27 m Spannweite.' },
   kantine: { name: 'Werkskantine', cost: 60000, days: 45, upkeep: 900, text: 'Zufriedene Leute bauen 10 % schneller.' },
   pruef: { name: 'Prüfhalle', cost: 95000, days: 70, upkeep: 800, text: 'Bodentests finden viele Mängel schon vor dem Erstflug.' },
@@ -248,3 +263,31 @@ export const BENCH = {
 };
 Object.assign(BUILDINGS, { motoren: { name: 'Triebwerkswerk', cost: 340000, days: 110, upkeep: 3600, text: 'Eigene Triebwerke entwickeln, auf dem Prüfstand testen und verkaufen.' } });
 RESEARCH.legierung = { branch: 'Materialien', name: 'Hochtemperatur-Legierung', effort: 3200, cost: 260000, needs: 'turboprop', from: 1958, text: 'Heißere Turbinen für deine eigenen Triebwerke: mehr Leistung, weniger Verbrauch.' };
+
+/* ---------- Airliner ---------- */
+Object.assign(PROFILES, {
+  kurzjet: { name: 'Kurzstreckenjet', req: ['verkehr', 'mantel'], text: 'Sechs Sitze je Reihe, zwei Turbofans unter dem Flügel. Das Arbeitspferd der Airlines.', goal: { seats: 120, range: 2800, runway: 2200, price: 2200000 },
+    d: { len: 32.5, dia: 3.75, nose: .55, tail: .55, span: 29.5, chord: 3.7, sweep: 25, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 2, engPos: 'fluegel', engine: 'f95', fuel: 15500, cargo: 2500, cockpit: 1, comfort: 1, door: 4, press: true, retract: true, win: 'modern', pdoor: 'plug', shield: 'geteilt', doorPos: 'vorn', cab: { f: 0, b: 2, y: 18, py: .81, wc: 3, gal: 2 }, seats: 0 } },
+  langjet: { name: 'Langstreckenjet', req: ['verkehr'], text: 'Vier Triebwerke, ein Gang, über die Ozeane. Der Star der frühen Sechziger.', goal: { seats: 150, range: 6500, runway: 3000, price: 3900000 },
+    d: { len: 46.5, dia: 3.75, nose: .6, tail: .5, span: 43, chord: 6, sweep: 33, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 4, engPos: 'fluegel', engine: 'j75', fuel: 86000, cargo: 5000, cockpit: 1, comfort: 1, door: 4, press: true, retract: true, win: 'oval', pdoor: 'plug', shield: 'geteilt', doorPos: 'vorn', cab: { f: 2, b: 3, y: 21, py: .84, wc: 4, gal: 3 }, seats: 0 } },
+  grossraum: { name: 'Großraumjet', req: ['grossraum'], text: 'Zwei Gänge, hochgesetztes Cockpit, riesiger Laderaum. Passagiere und Fracht in einem.', goal: { seats: 360, range: 8500, runway: 3300, price: 13500000 },
+    d: { len: 70, dia: 6.5, nose: .5, tail: .5, span: 60, chord: 8.9, sweep: 35, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 4, engPos: 'fluegel', engine: 'f220', fuel: 182000, cargo: 20000, cockpit: 1, comfort: 1, door: 4, press: true, retract: true, win: 'modern', pdoor: 'plug', shield: 'geteilt', doorPos: 'vorn', buckel: true, cab: { f: 3, b: 6, y: 29, py: .84, wc: 12, gal: 6 }, seats: 0 } },
+});
+export const LIMITS_AIR = { seats: [2, 220, 1, ''], len: [6, 48, .1, 'm'], dia: [1, 4.1, .05, 'm'], span: [8, 47, .1, 'm'], chord: [1, 7.5, .05, 'm'], fuel: [50, 95000, 250, 'l'], cargo: [0, 45000, 100, 'kg'] };
+export const LIMITS_WIDE = { seats: [2, 480, 1, ''], len: [6, 76, .1, 'm'], dia: [1, 6.7, .05, 'm'], span: [8, 66, .1, 'm'], chord: [1, 11, .05, 'm'], fuel: [50, 210000, 500, 'l'], cargo: [0, 125000, 250, 'kg'] };
+// Klassen: Anteil der Sitze je Reihe, Reihenabstand, Gewicht, was Airlines dafür rechnen
+export const CLASSES = { f: { name: 'Erste Klasse', k: .46, pitch: 1.5, mass: 62, pay: 4.4, cost: 2600, color: '#b8442e' }, b: { name: 'Business', k: .67, pitch: 1.02, mass: 30, pay: 2.3, cost: 900, color: '#e2b23a' }, y: { name: 'Economy', k: 1, pitch: .81, mass: 13, pay: 1, cost: 240, color: '#3b6a8c' } };
+export const perRow = (cls, dia) => Math.max(2, Math.round(abreast(dia) * CLASSES[cls].k));
+export const cabinSeats = d => d.cab ? ['f', 'b', 'y'].reduce((a, c) => a + d.cab[c] * perRow(c, d.dia), 0) : d.seats;
+// Reihenfolge in der Kabine von vorn nach hinten: Liste aus {k, x, l, n}
+export function cabinLayout(d) {
+  const out = []; let x = .3; const add = (k, l, n = 0) => { out.push({ k, x, l, n }); x += l; };
+  if (!d.cab) { const ab = abreast(d.dia), rows = Math.ceil(d.seats / ab), p = .78 + d.comfort * .1; for (let i = 0; i < rows; i++) add('y', p, Math.min(ab, d.seats - i * ab)); return { items: out, len: x + .2 }; }
+  const c = d.cab, wide = abreast(d.dia) >= 7, gw = wide ? .5 : .72, ww = wide ? .38 : .52, rows = c.f + c.b + c.y; let g = c.gal, w = c.wc; const gF = Math.ceil(g / 2), wF = Math.ceil(w / 3); add('door', .75); add('gal', gF * gw); add('wc', wF * ww); g -= gF; w -= wF;
+  for (const k of ['f', 'b', 'y']) for (let i = 0; i < c[k]; i++) { add(k, k === 'y' ? c.py : CLASSES[k].pitch, perRow(k, d.dia)); if (rows > 24 && k === 'y' && i === Math.floor(c.y / 2)) { add('door', .9); const wm = Math.ceil(w / 2), gm = Math.floor(g / 2); add('wc', wm * ww); add('gal', gm * gw); w -= wm; g -= gm; } }
+  add('wc', w * ww); add('gal', g * gw); add('door', .75); return { items: out.filter(i => i.l > 0), len: x + .2 };
+}
+RIVALS.push({ id: 'aerion', name: 'Aerion Transcontinental', short: 'Aerion', land: 'Perlenstadt', color: '#5b3a78', color2: '#e6a84a', text: 'Baut Verkehrsflugzeuge für die ganze Welt. Groß, reich und selbstbewusst.', pow: { schule: .05, privat: .05, airline: .1, fracht: .1, regional: .35, business: .2, kurz: .66, lang: .68, gfracht: .6 } });
+for (const r of RIVALS) { const add = { kestrel: [.3, .1, .1], volanta: [.25, .2, .1], borealis: [.35, .25, .3] }[r.id]; if (add) Object.assign(r.pow, { kurz: add[0], lang: add[1], gfracht: add[2] }); }
+for (const [k, t] of Object.entries({ schule: 'Flugschulen', privat: 'Privatkunden', airline: 'kleine Airlines', fracht: 'Frachtflieger', regional: 'Regionalairlines', business: 'Firmenkunden' })) SEGMENTS[k].plural = t;
+ELIMITS.luft[1] = 200;

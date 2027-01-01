@@ -1,7 +1,7 @@
 // Baut aus einem Entwurf das 3D-Flugzeug. Nase zeigt nach +x, oben ist +y.
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
-import { ENGINES, abreast } from './data.js';
+import { ENGINES, CLASSES, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
 const PRIMER = '#93a05a';
@@ -52,10 +52,22 @@ export function form(d) {
     mid = curve([[0, dr], [ln * .6, -R * .1], [ln, 0], [t0, 0], [L, end + R * .2]]);
     pow = curve([[0, 2], [ln * .6, 2.15], [ln * 1.2, boxy ? 3.1 : 2.1], [t0, boxy ? 3.1 : 2.1], [L, 2]]); tum = () => 0;
   }
-  if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
-    const n = Math.ceil(d.seats / abreast(d.dia)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64];
+  F.big = !small && R >= 1.5; F.floor = -R * (small ? .8 : .7);
+  if (F.big) { // Große Rümpfe: Cockpit und Fenster behalten ihre echte Größe
+    const n = d.nose, ln = F.nose = R * lerp(2.05, 2.9, n), t0 = L * lerp(.6, .67, d.tail), dr = -R * .28, hump = F.hump = !!d.buckel && R >= 2.4, boxy = d.wingPos === 'hoch'; F.floor = R < 2.4 ? -R * .2 : -R * .08; const fl = F.floor + (hump ? 2.5 : 0), yb = F.yb = fl + .95, yt = F.yt = Math.min(yb + .8, hump ? 99 : R * .86), hT = hump ? yt + .4 : R;
+    F.ws0 = ln * (hump ? .66 : .36); F.ws1 = F.ws0 + (yt - yb) * lerp(.95, 1.45, n); F.ws2 = F.ws1 + 1.1; F.cs = hump ? ln * .62 : F.ws2 + .25; F.cut = hump ? ln * .5 : 0; const he = F.humpEnd = L * .27, tl = [[t0, R], [lerp(t0, L, .55), R * (.8 + .12 * d.tail)], [L, end + R * .22]];
+    top = curve(hump ? [[0, dr + .03], [R * .04, dr + R * .24], [ln * .13, dr + R * .6], [ln * .4, R * .7], [F.ws0, yb], [F.ws1, yt], [F.ws1 + 1.7, hT], [he - R, hT], [he + R * 1.6, R], ...tl] : [[0, dr + .03], [R * .04, dr + R * .2], [ln * .13, Math.min(dr + R * .42, yb - R * .1)], [F.ws0, yb], [F.ws1, yt], [F.ws1 + R * .85, R], ...tl]);
+    bot = curve([[0, dr - .03], [R * .04, dr - R * .2], [ln * .13, dr - R * .38], [ln * .45, -R * .86], [ln * .95, -R], [t0, -R], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .04]]);
+    wid = curve([[0, .03], [R * .04, R * .25], [ln * .13, R * .47], [ln * .36, R * .74], [ln * .62, R * .92], [ln * .95, R], [t0, R], [lerp(t0, L, .5), R * .64], [L, R * .05]]);
+    mid = curve([[0, dr], [ln * .5, -R * .1], [ln * .95, 0], [t0, 0], [L, end + R * .13]]); pow = curve([[0, 2], [ln, boxy ? 2.6 : 2.04], [t0, boxy ? 2.6 : 2.04], [L, 2]]);
+  }
+  if (F.big) {
+    F.cabEnd = Math.min(L * .8, F.cs + L * .68); const w = d.pdoor === 'doppel' ? 1.7 : 1.05, y0 = F.floor, y1 = F.floor + 1.88, fr = F.cs + .35, re = F.cabEnd - w - .3; F.front = d.doorPos === 'vorn'; F.doors = [fr, re]; if (F.cabEnd - F.cs > 26) F.doors.push(lerp(fr, re, .3), lerp(fr, re, .68)); F.door = [F.front ? fr : re, (F.front ? fr : re) + w, y0, y1]; F.dw = w; F.winY = F.floor + 1.08;
+    const hw = R > 2.4 ? 2.7 : 1.3, ha = -R * .88, belly = [[L * .2, hw, ha, ha + Math.min(1.75, R * .56)], [L * .66, hw, ha, ha + Math.min(1.75, R * .56)]], main = [L * .69 - 1, Math.min(3.5, R * 1.35), F.floor, F.floor + Math.min(3.1, R * .92)]; F.holds = d.door === 1 ? [[L * .2, 1, ha, ha + R * .45]] : d.door === 2 ? [main, ...belly] : d.door === 4 ? belly : d.door === 5 ? [main, ...belly] : []; const rs = L * lerp(.6, .66, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, R * 3.4)] : null;
+  } else if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
+    const n = Math.ceil(d.seats / abreast(d.dia)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64]; F.cs = x0 - .2;
     const ex = F.cabEnd + .4; F.holds = d.door === 1 ? [[Math.min(L * .62, ex - 1.1), .8, -R * .85, -R * .25]] : d.door === 2 ? [[Math.min(L * .62, ex - 1.9), 1.6, -R * .6, R * .65]] : d.door === 4 ? [[F.ws2 + .25, 1.05, -R * .93, -R * .36], [Math.min(L * .62, F.cabEnd - .9), 1.05, -R * .93, -R * .36]] : []; const rs = L * lerp(.56, .64, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, 3.2)] : null;
-  } else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; }
+  } else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd + .2; }
   F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
   // Punkt auf dem Querschnitt, a = Winkel von oben
   F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / c.n, cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
@@ -76,7 +88,7 @@ function fuselage(F) {
 
 /* ---------- Lackierung ---------- */
 function paint(d, liv, primed, F) {
-  const W = 2048, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, c = mk(), g = c.getContext('2d'), c2 = mk(), q = c2.getContext('2d');
+  const W = d.len > 30 ? 4096 : 2048, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, c = mk(), g = c.getContext('2d'), c2 = mk(), q = c2.getContext('2d');
   const lk = look[d.mats.rumpf], baseC = liv.base || lk.base, mono = !!liv.base, col = liv.color, col2 = liv.color2, { R, L, small } = F, X = x => x / L * W;
   const orm = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
   g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
@@ -100,9 +112,9 @@ function paint(d, liv, primed, F) {
         if (d.engCount === 1) fill([[0, 9], [.11, 9], [.11, -9], [0, -9]], col, .45, 0);
       } else {
         fill([[F.ws2, 9], [L, 9], [L, F.end + R * .1], [L * .8, R * .34], [F.ws2, R * .3], [0, F.at(0).m + .01], [0, 9]], '#f7f6f0', .4, 0);
-        fill([[0, F.at(0).m + R * .02], [F.ws0, R * .1], [F.ws2, R * .3], [L * .78, R * .3], [L, F.end + R * .34], [L, F.end + R * .1], [L * .78, -R * .1], [F.ws2, -R * .1], [0, F.at(0).m - R * .06]], col, .36, 0);
+        const nb = F.big ? F.nose * .2 : 0, nm = F.at(nb).m; fill([[nb, nm + R * .02], [F.big ? F.nose * .6 : F.ws0, R * .1], [F.ws2, R * .3], [L * .78, R * .3], [L, F.end + R * .34], [L, F.end + R * .1], [L * .78, -R * .1], [F.ws2, -R * .1], [nb, nm - R * (F.big ? .01 : .06)]], col, .36, 0);
         fill([[F.ws0 * .5, F.at(F.ws0 * .5).m - R * .2], [F.ws2, -R * .17], [L * .78, -R * .17], [L, F.end + R * .05], [L, F.end], [L * .78, -R * .25], [F.ws2, -R * .25]], col2, .36, 0);
-        fill([[F.ws0 * .42, 9], [F.ws0, 9], [F.ws0, R * .2], [F.ws0 * .6, F.at(F.ws0 * .6).m + R * .2], [F.ws0 * .42, F.at(F.ws0 * .42).t - R * .05]], '#23292d', .8, 0);
+        if (F.big) fill([[F.ws0 - 1.15, 9], [F.ws0 + .05, 9], [F.ws0 + .05, F.yb - .06], [F.ws0 - 1.15, F.at(F.ws0 - 1.15).t - .22]], '#23292d', .8, 0); else fill([[F.ws0 * .42, 9], [F.ws0, 9], [F.ws0, R * .2], [F.ws0 * .6, F.at(F.ws0 * .6).m + R * .2], [F.ws0 * .42, F.at(F.ws0 * .42).t - R * .05]], '#23292d', .8, 0);
       }
     } else if (mono && !primed) fill([[0, 9], [small ? F.fw : F.ws0, 9], [small ? F.fw : F.ws0, R * .3], [0, F.at(0).m + R * .1]], '#23292d', .85, 0);
     // Blechstöße
@@ -118,6 +130,15 @@ function paint(d, liv, primed, F) {
       if (d.door > 0) line(round(r1 + .25, -R * .45, d.door > 1 ? 1.05 : .6, R * .75, .05), 2.5);
       if (d.engCount === 1) for (let i = 0; i < 4; i++) line([[F.fw * .62 + i * .07, -R * .3], [F.fw * .58 + i * .07, -R * .52]], 3, 'rgba(15,20,24,.6)'); // Kühlschlitze
     } else {
+      if (F.big) {
+        const { ws0: a, ws1: b, yb, yt } = F, one = d.shield === 'rund' || d.shield === 'maske', pn = (v0, v1, x0, x1) => { for (const k of [g, q]) { k.beginPath(); k.moveTo(X(x0), v0[0] * H); k.lineTo(X(x1), v1[0] * H); k.lineTo(X(x1), v1[1] * H); k.lineTo(X(x0), v0[1] * H); k.closePath(); k.fillStyle = k === q ? orm(.06, .35) : '#16242e'; k.fill(); } g.strokeStyle = 'rgba(15,22,28,.8)'; g.lineWidth = 2.5; g.stroke(); };
+        if (d.shield === 'maske' && !primed) fill([[a - .12, 9], [b + .15, 9], [b + 1.25, yt + .05], [b + 1.45, yb - .05], [a + .1, yb - .16]], '#14181b', .25, .1);
+        const lo = F.v(a + .14, yb - .02), l2 = F.v(b + .1, yb + .02); if (one) pn([0, lo], [0, l2], a + .06, b + .02); else { pn([.003, lo * .5], [.004, l2 * .5], a + .06, b - .02); pn([lo * .56, lo], [l2 * .54, l2], a + .08, b + .04); }
+        glass([[b + .13, yb + .02], [b + .13, yt - .08], [b + .62, yt - .1], [b + .72, yb + .04]]); glass([[b + .8, yb + .06], [b + .74, yt - .12], [b + 1.08, yt - .2], [b + 1.16, yb + .12]]);
+        const [ww, hh, rr] = { rect: [.28, .36, .07], rund: [.3, .3, .148], oval: [.24, .38, .118], panorama: [.36, .44, .1], modern: [.27, .39, .115], dimm: [.3, .5, .14] }[win], dz = F.doors, free = x => !dz.some(k => x + ww > k - .18 && x < k + F.dw + .12); if (d.seats) for (let x = F.cs + .3; x < F.cabEnd - .4; x += .53) if (free(x)) glass(round(x, F.winY - hh / 2, ww, hh, rr)); if (F.hump) for (let x = F.ws1 + 2; x < F.humpEnd - R * .9; x += .53) glass(round(x, F.floor + 2.5 + .98 - hh / 2, ww, hh, rr));
+        const bm = d.door === 2 || d.door === 5 ? dz.slice(0, 1) : dz; for (const k of d.seats ? dz : bm) { line(round(k, F.floor, F.dw, 1.88, .12), 3); glass(round(k + F.dw / 2 - .1, F.winY, .2, .2, .06)); } if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .1), 3);
+        if (F.ramp) line([[F.ramp[0], -9], [F.ramp[1], -9], [F.ramp[1], F.at(F.ramp[1]).b + R * .16], [F.ramp[0], -R * .72]], 3); if (d.door === 5) { g.beginPath(); g.moveTo(X(F.cut), 0); g.lineTo(X(F.cut), H / 2); g.lineWidth = 3.5; g.strokeStyle = 'rgba(15,22,28,.75)'; g.stroke(); } if (d.seats > 90) for (const k of [0, 1.1]) line(round(d.wx * L + d.chord * .45 + k, F.floor + .45, .5, .95, .08), 2);
+      } else {
       if (d.shield === 'maske' && !primed) fill([[F.ws0 * .9, 9], [F.ws1 + R * .1, 9], [F.ws1 + R * .78, R * .8], [F.ws1 + R * .6, R * .28], [F.ws0 + .05, R * .18]], '#14181b', .25, .1);
       const one = d.shield === 'rund' || d.shield === 'maske', a = F.ws0, b = F.ws1, yb = R * .3, tp = x => F.at(x).t;
       const pane = (v0, v1, x0, x1) => { for (const [k, rf] of [[g, 0], [q, 1]]) { k.beginPath(); k.moveTo(X(x0), v0[0] * H); k.lineTo(X(x1), v1[0] * H); k.lineTo(X(x1), v1[1] * H); k.lineTo(X(x0), v0[1] * H); k.closePath(); k.fillStyle = rf ? orm(.06, .35) : '#16242e'; k.fill(); } g.strokeStyle = 'rgba(15,22,28,.8)'; g.lineWidth = 3; g.stroke(); };
@@ -130,11 +151,12 @@ function paint(d, liv, primed, F) {
       void dx; if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .07), 3.5);
       if (F.ramp) line([[F.ramp[0], -9], [F.ramp[1], -9], [F.ramp[1], F.at(F.ramp[1]).b + R * .16], [F.ramp[0], -R * .72]], 3.5);
       if (d.seats >= 9) line(round(d.wx * L + d.chord * .25, -R * .12, .5, R * .82, .08), 2.5); // Notausstieg über dem Flügel
+          }
     }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
     if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
-      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, R * .7, R * .26 * Math.min(1, 17 / liv.name.length), col); } }
+      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
@@ -224,21 +246,37 @@ export function buildPlane(d, liv = {}) {
   // Haupttür als eigenes Teil, das sich öffnen lässt
   let door = null;
   const openDoor = on => {
-    if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; } if (!on) return;
+    if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; if (d.door === 5) fg.setDrawRange(0, total); } if (!on) return;
     let [x0, x1, y0, y1] = F.door, sgn = -1; const patch = (a, b, off) => { const p = [], uv = [], ix = [], N = 14; for (let i = 0; i <= 6; i++) for (let j = 0; j <= N; j++) { const x = lerp(a, b, i / 6), y = lerp(y0, y1, j / N), c = F.at(x), v = F.v(x, y), [yy, zz] = F.pt(c, v * Math.PI * 2); p.push(-x, yy, sgn * (zz + off)); uv.push(x / L, sgn < 0 ? 1 - v : v); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
     const own = o => { const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }); m.userData.own = 1; return m; }, out = painted.clone(); out.side = THREE.DoubleSide; out.userData = { own: 1 };
     door = new THREE.Group(); door.add(mesh(patch(x0 + .02, x1 - .02, .012), own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 })));
     const dk = own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 }), leaf = (a, b, hx, ang) => { const g = new THREE.Group(), m = mesh(patch(a, b, .02), out), zh = -(F.at(hx).w + .02); m.position.set(hx, 0, -zh); g.add(m); g.position.set(-hx, 0, zh); g.rotation.y = ang; door.add(g); };
     if (!small && d.pdoor === 'treppe') {
-      const c = F.at((x0 + x1) / 2), zh = -F.pt(c, F.v((x0 + x1) / 2, y0) * Math.PI * 2)[1] - .03, g = new THREE.Group(), len = Math.min(Math.hypot(y0 - gyOf() - .12, .75), 2.4), xm = -(x0 + x1) / 2, w = x1 - x0, st = own({ color: 0xc9cfd2, roughness: .5, metalness: .4 }), drop = y0 - gyOf() - .1, run = Math.sqrt(Math.max(.15, len * len - drop * drop)), n = Math.max(3, Math.round(drop / .24));
+      const c = F.at((x0 + x1) / 2), zh = -F.pt(c, F.v((x0 + x1) / 2, y0) * Math.PI * 2)[1] - .03, g = new THREE.Group(), len = Math.min(Math.hypot(y0 - gyOf() - .12, .75), 2.4), xm = -(x0 + x1) / 2, w = x1 - x0, st = own({ color: 0xc9cfd2, roughness: .5, metalness: .4 }), drop = y0 - gyOf() - .1, run = F.big ? drop * 1.2 : Math.sqrt(Math.max(.15, len * len - drop * drop)), n = Math.max(3, Math.round(drop / .24));
       for (const k of [-1, 1]) g.add(rod(V(xm + k * w * .47, y0, zh), V(xm + k * w * .47, y0 - drop, zh - run), .035, st), rod(V(xm + k * w * .47, y0 + .75, zh - .02), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st), rod(V(xm + k * w * .47, y0 - drop, zh - run), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st));
       for (let i = 0; i < n; i++) { const q = (i + .5) / n, b = mesh(new THREE.BoxGeometry(w * .92, .035, .24), st); b.position.set(xm, y0 - drop * q, zh - run * q); g.add(b); } door.add(g);
     } else if (!small && d.pdoor === 'doppel') { const m = (x0 + x1) / 2; leaf(x0, m, x0, -2.1); leaf(m, x1, x1, 2.1); } else if (!small && d.pdoor === 'plug') { const o = mesh(patch(x0, x1, .2), out); o.position.x = x1 - x0 + .1; door.add(o); } else leaf(x0, x1, x0, small ? -1.05 : -2);
-    sgn = 1; for (const [hx, w, a, b] of F.holds) { y0 = a; y1 = b; door.add(mesh(patch(hx + .02, hx + w - .02, .012), dk)); const c = F.at(hx + w / 2), zh = F.pt(c, F.v(hx + w / 2, b) * Math.PI * 2)[1] + .03, g = new THREE.Group(), m = mesh(patch(hx, hx + w, .02), out); m.position.set(0, -b, -zh); g.add(m); g.position.set(0, b, zh); g.rotation.x = -2.15; door.add(g); }
+    sgn = 1; for (const [hx, w, a, b] of on === 'evak' ? [] : F.holds) { y0 = a; y1 = b; door.add(mesh(patch(hx + .02, hx + w - .02, .012), dk)); const c = F.at(hx + w / 2), zh = F.pt(c, F.v(hx + w / 2, b) * Math.PI * 2)[1] + .03, g = new THREE.Group(), m = mesh(patch(hx, hx + w, .02), out); m.position.set(0, -b, -zh); g.add(m); g.position.set(0, b, zh); g.rotation.x = -2.15; door.add(g); }
     if (F.ramp) { // Heckrampe: dunkle Öffnung und schräge Platte bis zum Boden
       const [a, b] = F.ramp, p = [], ix = [], N = 10; for (let i = 0; i <= 8; i++) { const x = lerp(a, b, i / 8), c = F.at(x); for (let j = 0; j <= N; j++) { const [y, z] = F.pt(c, Math.PI + (j / N - .5) * 1.7); p.push(-x, y - .015, z * 1.01); } } for (let i = 0; i < 8; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); door.add(mesh(g, dk));
       const c = F.at(a), drop = c.b - gyOf() - .05, len = Math.max(drop * 1.9, b - a), r = mesh(new THREE.BoxGeometry(len, .09, R * 1.25), own({ color: 0x8d979c, roughness: .6, metalness: .4 })), an = Math.asin(drop / len); r.rotation.z = an; r.position.set(-a - Math.cos(an) * len / 2, c.b - drop / 2, 0); door.add(r); for (let i = 1; i < 9; i++) { const s = mesh(new THREE.BoxGeometry(.05, .03, R * 1.2), dark()); s.position.set(-a - Math.cos(an) * len * i / 9, c.b - drop * i / 9 + .06, 0); s.rotation.z = an; door.add(s); } }
+    if (d.door === 5 && F.cut && on !== 'evak') { // Bugtor: Nase klappt nach oben
+      const P = fg.attributes.position, ix = fg.index.array, ic = Math.max(1, Math.round(SN * .5 * Math.pow(F.cut / L * 2, 1 / 1.35))), xc = -P.getX(ic * (SM + 1)), ng = fg.clone(), cap = SN * SM * 6; ng.setIndex([...ix.slice(0, ic * SM * 6), ...ix.slice(cap, cap + SM * 3)]); fg.setDrawRange(ic * SM * 6, cap - ic * SM * 6); const yh = F.at(xc).t, n = new THREE.Group(), nm = mesh(ng, out); nm.position.set(xc, -yh, 0); n.add(nm); n.position.set(-xc, yh, 0); n.rotation.z = 1.38; door.add(n);
+      const c = F.at(xc), v = [-xc + .02, c.m, 0], id = []; for (let j = 0; j <= 40; j++) { const [y, z] = F.pt(c, j / 40 * Math.PI * 2); v.push(-xc + .02, c.m + (y - c.m) * .985, z * .985); if (j) id.push(0, j, j + 1); } const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); hg.setIndex(id); hg.computeVertexNormals(); door.add(mesh(hg, dk));
+      const wd = c.w * 1.5, st = own({ color: 0xb9c2c6, roughness: .5, metalness: .5 }), ye = own({ color: 0xe2b23a, roughness: .7 }), bx = (w, h, q, x, y, m) => { const o = mesh(new THREE.BoxGeometry(w, h, q), m); o.position.set(x, y, 0); door.add(o); }; bx(8, .22, wd, -xc + 4.3, F.floor - .12, ye); bx(.5, F.floor - gyOf(), .5, -xc + 2, (F.floor + gyOf()) / 2, ye); bx(.5, F.floor - gyOf(), .5, -xc + 7, (F.floor + gyOf()) / 2, ye); bx(3.1, 2.3, Math.min(2.4, wd), -xc + 1.2, F.floor + 1.2, st); bx(3.1, 2.3, Math.min(2.4, wd), -xc + 5.4, F.floor + 1.2, st);
+    }
     body.add(door);
+  };
+  // Innenraum: Rumpf oben aufgeschnitten, Sitze nach Kabinenplan
+  let cabin = null; const showCabin = on => {
+    if (cabin) { body.remove(cabin); cabin.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); cabin = null; } for (const m of [painted]) { m.clippingPlanes = on ? [new THREE.Plane(V(0, -1, 0), root.position.y + F.floor + (small ? .55 : .75))] : null; m.side = on ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; } parts.wings.visible = !(on && high); if (high && twin) parts.engines.visible = !on; if (!on) return;
+    cabin = new THREE.Group(); const lay = cabinLayout(d), sc = Math.min(1.25, (F.cabEnd - F.cs) / lay.len), M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), y = F.floor, wAt = x => { const c = F.at(x); return F.pt(c, F.v(x, y + .5) * Math.PI * 2)[1]; }, seats = { f: [], b: [], y: [] }, ab = abreast(d.dia), aisles = ab >= 7 ? 2 : ab > 1 ? 1 : 0;
+    const fl = []; for (let i = 0; i < 24; i++) { const a = lerp(F.cs - .2, F.cabEnd + .2, i / 23), c = F.at(a), w = F.pt(c, F.v(a, y) * Math.PI * 2)[1] - .03; fl.push(-a, y, w, -a, y, -w); } const fi = []; for (let i = 0; i < 23; i++) { const k = i * 2; fi.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const fgm = new THREE.BufferGeometry(); fgm.setAttribute('position', new THREE.Float32BufferAttribute(fl, 3)); fgm.setIndex(fi); fgm.computeVertexNormals(); const fm = M(0x6f7f88); fm.side = THREE.DoubleSide; cabin.add(mesh(fgm, fm));
+    for (const it of lay.items) { const x = F.cs + (it.x + it.l / 2) * sc, w = wAt(x) - .12; if ('fby'.includes(it.k)) { const n = it.n, aw = ab > 2 ? .5 : .16, sw = Math.min(it.k === 'f' ? .8 : it.k === 'b' ? .62 : .5, (2 * w - aisles * aw) / n), grp = aisles === 2 ? [Math.ceil((n - Math.round(n * .4)) / 2), 0, 0] : aisles ? [Math.ceil(n / 2), 0] : [n]; if (aisles === 2) { grp[2] = grp[0]; grp[1] = n - 2 * grp[0]; } else if (aisles) grp[1] = n - grp[0]; const tot = n * sw + aisles * aw, gap = aisles ? Math.max(aw, (2 * w - n * sw) / aisles) : 0; void tot; let zz = aisles ? -w + sw / 2 : -(n - 1) * sw / 2; for (const q of grp) { for (let i = 0; i < q; i++) { seats[it.k].push([x, zz, sw]); zz += sw; } zz += gap; } }
+      else if (it.k !== 'door') { const wide = aisles === 2, m = it.k === 'gal' ? 0xc2cacd : 0xf2f1ea; for (const k of wide ? [-1, 0, 1] : [-1, 1]) { const q = wide ? w * .5 : w - .32, o = mesh(new THREE.BoxGeometry(it.l * sc - .06, 1.15, q), M(m, it.k === 'gal' ? .35 : .8)); o.position.set(-x, y + .58, k * (w - q / 2)); cabin.add(o); } } }
+    for (const k in seats) { const L1 = seats[k]; if (!L1.length) continue; const dd = k === 'f' ? .75 : k === 'b' ? .58 : .46, mt = M(CLASSES[k].color), a = new THREE.InstancedMesh(new THREE.BoxGeometry(dd, .16, 1), mt, L1.length), b = new THREE.InstancedMesh(new THREE.BoxGeometry(.13, .66, 1), mt, L1.length), h = new THREE.InstancedMesh(new THREE.BoxGeometry(.14, .15, 1), M(0xf1efe6), L1.length), o = new THREE.Object3D(); L1.forEach(([x, z, w], i) => { const e = w * .88; o.rotation.set(0, 0, 0); o.scale.set(1, 1, e); o.position.set(-x, y + .42, z); o.updateMatrix(); a.setMatrixAt(i, o.matrix); o.rotation.z = .16; o.position.set(-x - dd * .5, y + .74, z); o.updateMatrix(); b.setMatrixAt(i, o.matrix); o.scale.set(1, 1, e * .62); o.position.set(-x - dd * .5 - .06, y + 1.04, z); o.updateMatrix(); h.setMatrixAt(i, o.matrix); }); for (const m of [a, b, h]) { m.castShadow = m.receiveShadow = true; cabin.add(m); } }
+    if (!d.seats) { const n = Math.floor((F.cabEnd - F.cs) / 3.3), ms = [M(0xb9c2c6, .5), M(0xc9a24a), M(0x8fa3ad, .6)], rw = R > 2.4 ? [-1, 1] : [0]; for (let i = 0; i < n; i++) for (const k of rw) { const x = F.cs + 1.7 + i * 3.3, w = Math.min(2.44, wAt(x) * (rw.length > 1 ? .92 : 1.6)), o = mesh(new THREE.BoxGeometry(3.05, Math.min(1.5, R), w), ms[(i + k + 1) % 3]); o.position.set(-x, y + Math.min(1.5, R) / 2 + .03, k * (w / 2 + .05)); cabin.add(o); } }
+    body.add(cabin);
   };
   const gyOf = () => gy;
 
@@ -283,16 +321,16 @@ export function buildPlane(d, liv = {}) {
   }
 
   // Fahrwerk
-  const wr = small ? .2 : .2 + d.dia * .12, gy = Math.min(-R - .3 - wr, propY - pr - .22, wy - .42 - wr), gx = -(xw + root0 * .56 + Math.tan(sw) * d.span * .1), spats = small && !d.retract && d.comfort > 0, fairC = liv.base || (small ? '#f3f2ec' : liv.color);
-  const ez = Math.max(R + pr + .3, half * .3), gz = twin && !high && !jet ? ez : jet ? Math.max(R + .6, half * .19) : Math.max(R + .5, d.span * .095);
+  const wr = small ? .2 : F.big ? Math.min(.62, .3 + d.dia * .05) : .2 + d.dia * .12, gy = Math.min(-R - .3 - wr, propY - pr - .22, wy - .42 - wr), gx = -(xw + root0 * .56 + Math.tan(sw) * d.span * .1), spats = small && !d.retract && d.comfort > 0, fairC = liv.base || (small ? '#f3f2ec' : liv.color);
+  const ez = Math.max(R + pr + .3, half * .3), gz = twin && !high && !jet ? ez : jet ? Math.max(R + .6, half * (F.big ? .17 : .19)) : Math.max(R + .5, d.span * .095);
   const spat = (x, y, z, r) => { const o = loft([[r * 1.75, .02, .01, .01], [r * 1.45, 0, r * .5, r * .34], [r * .7, 0, r * .84, r * .5], [0, .02, r * .9, r * .52], [-r * 1.1, .06, r * .55, r * .36], [-r * 2.5, .14, .015, .015]], fairC); o.position.set(x, y + r * .22, z); const s = loft([[r * 1.4, 0, .02, r * .1], [0, 0, .03, r * .55], [-r * 1.6, .05, .02, r * .1]], liv.color); s.position.set(x, y + r * .25, z); parts.gear.add(o, s); };
   for (const z of [1, -1]) {
-    const hub = V(gx, gy + wr, z * gz); parts.gear.add(wheel(wr, hub.x, hub.y, hub.z)); if (!small) parts.gear.add(wheel(wr, hub.x, hub.y, hub.z + z * wr * .78));
+    const hub = V(gx, gy + wr, z * gz); parts.gear.add(wheel(wr, hub.x, hub.y, hub.z)); if (!small) parts.gear.add(wheel(wr, hub.x, hub.y, hub.z + z * wr * (F.big ? 1.1 : .78))); if (F.big && L > 36) { const bog = (x, zz) => { for (const k of [-1.15, 1.15]) for (const m of [-.55, .55]) parts.gear.add(wheel(wr, x + k * wr, gy + wr, zz + m * wr)); }; for (const k of [-2.3, 2.3]) for (const m of [0, 1.1]) parts.gear.add(wheel(wr, gx + k * wr, gy + wr, hub.z + z * m * wr)); parts.gear.add(rod(V(gx - 2.3 * wr, gy + wr, hub.z + z * wr * .55), V(gx + 2.3 * wr, gy + wr, hub.z + z * wr * .55), .09, dark())); if (L > 55) { bog(gx - 3.1, z * R * .6); parts.gear.add(rod(V(gx - 3.1, F.at(-gx + 3.1).b + .3, z * R * .55), V(gx - 3.1, gy + wr, z * R * .6), .14, dark())); } }
     if (high) { const c = F.at(-gx), a = V(gx, c.b + .14, z * c.w * .72); parts.gear.add(rod(a, hub.clone().add(V(0, .02, -z * wr * .3)), small ? .035 : .07, small ? steel() : dark(), 1.9)); if (!small) parts.gear.add(rod(V(gx + .1, c.b + c.m * .2 + R * .5, z * c.w * .98), hub.clone().add(V(0, .05, -z * .05)), .05, steel())); }
     else { const t = V(gx + .04, wzY(gz) - .02, z * gz * (twin ? 1 : .97)), i = z * (small ? -wr * .42 : wr * .39); parts.gear.add(rod(t, V(gx, lerp(t.y, hub.y, .55), z * gz), small ? .05 : .085, dark()), rod(V(gx, lerp(t.y, hub.y, .5), z * gz), V(gx, hub.y, z * gz), small ? .034 : .055, steel()), rod(V(gx, hub.y, z * gz), V(gx, hub.y, z * gz + i), .03, steel())); if (!small) parts.gear.add(rod(V(gx - .7, wzY(gz) - .1, z * gz), V(gx, lerp(t.y, hub.y, .6), z * gz), .035, steel())); }
     if (spats) spat(gx, gy + wr, z * gz, wr);
   }
-  const nx = -(small ? (twin ? L * .1 : F.fw * .62) : F.nose * .78), nw = wr * .82, nc = F.at(-nx), ny = gy + nw; parts.gear.add(wheel(nw, nx, ny, 0), rod(V(nx + .05, nc.b + .08, 0), V(nx + .01, ny + nw * 1.12, 0), small ? .045 : .07, dark()), rod(V(nx + .01, ny + nw * 1.5, 0), V(nx + .01, ny + nw * 1.1, 0), .032, steel()));
+  const nx = -(small ? (twin ? L * .1 : F.fw * .62) : F.nose * (F.big ? .98 : .78)), nw = wr * .82, nc = F.at(-nx), ny = gy + nw; if (F.big) parts.gear.add(wheel(nw, nx, ny, nw * .55), wheel(nw, nx, ny, -nw * .55)); else parts.gear.add(wheel(nw, nx, ny, 0)); parts.gear.add(rod(V(nx + .05, nc.b + .08, 0), V(nx + .01, ny + nw * 1.12, 0), small ? .045 : .07, dark()), rod(V(nx + .01, ny + nw * 1.5, 0), V(nx + .01, ny + nw * 1.1, 0), .032, steel()));
   for (const z of [1, -1]) parts.gear.add(rod(V(nx + .01, ny + nw * 1.14, 0), V(nx, ny + nw * .9, z * nw * .42), .02, steel()), rod(V(nx, ny + nw * .95, z * nw * .42), V(nx, ny, z * nw * .42), .02, steel())); if (spats) spat(nx, ny, 0, nw);
   for (const x of [L * .3, L * .72]) { const c = F.at(x); parts.jacks.add(rod(V(-x, gy, 0), V(-x, c.b, 0), .3, std('jack', { color: 0xe0a526, roughness: .6 }), 1, .06)); }
   parts.jacks.visible = false;
@@ -301,8 +339,8 @@ export function buildPlane(d, liv = {}) {
   root.userData = {
     ground: -gy, len: L, span: d.span, wy, parts,
     spin(v) { for (const p of props) { p.bl.rotation.x += v; const fast = Math.abs(v) > .35 && !p.jet; p.dk.visible = fast; p.bl.visible = !fast || Math.abs(v) < .6; } },
-    door: openDoor,
-    jet, doorAt: { x: -(F.door[0] + F.door[1]) / 2 + L * .4, y: F.door[2], z: F.at((F.door[0] + F.door[1]) / 2).w },
+    door: openDoor, cabin: showCabin,
+    jet, doorAt: { x: -(F.door[0] + F.door[1]) / 2 + L * .4, y: F.door[2], z: F.pt(F.at((F.door[0] + F.door[1]) / 2), F.v((F.door[0] + F.door[1]) / 2, F.door[2]) * Math.PI * 2)[1] },
     // Flügel nach oben biegen (Biegetest), a = Auslenkung der Spitze in Metern
     bend(a) { const y = z => a * (Math.max(0, Math.abs(z) - R) / (half - R)) ** 2; for (const o of wm) { const p = o.geometry.attributes.position, b = o.userData.p0 ??= p.array.slice(); for (let i = 0; i < p.count; i++) p.setY(i, b[i * 3 + 1] + y(b[i * 3 + 2])); p.needsUpdate = true; } for (const g of [parts.engines, parts.wings]) for (const o of g.children) if (!wm.includes(o)) { o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + y(o.position.z); } },
     gearUp(on) { if (d.retract) parts.gear.visible = !on; },
