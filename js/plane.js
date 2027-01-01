@@ -419,6 +419,9 @@ export function buildPlane(d, liv = {}) {
     // Flügel nach oben biegen (Biegetest), a = Auslenkung der Spitze in Metern
     bend(a) { const y = z => a * (Math.max(0, Math.abs(z) - R) / (half - R)) ** 2; for (const o of wm) { const p = o.geometry.attributes.position, b = o.userData.p0 ??= p.array.slice(); for (let i = 0; i < p.count; i++) p.setY(i, b[i * 3 + 1] + y(b[i * 3 + 2])); p.needsUpdate = true; } for (const g of [parts.engines, parts.wings]) for (const o of g.children) if (!wm.includes(o)) { o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + y(o.position.z); } },
     gearUp(on) { if (d.retract) parts.gear.visible = !on; },
+    // q = 1 ausgefahren .. 0 eingefahren
+    gearQ(q) { parts.gear.visible = q > .04; parts.gear.scale.y = Math.max(.04, q); parts.gear.position.y = (1 - q) * Math.min(0, wy) * .6; },
+    gearX: [gx + L * .4, nx + L * .4], gearZ: gz, belly: R * (F.big ? 1.12 : 1.02), tail: (() => { let a = .35; for (let i = 0; i <= 12; i++) { const x = lerp(-gx + 1, L, i / 12); if (x + gx > L * .08) a = Math.min(a, Math.atan2(F.at(x).b - gy, x + gx)); } return a * .9; })(),
     // p: Baufortschritt 0..1
     stage(p) {
       const fin = p >= .86; if (!fin && !primed) primed = paint(d, liv, true, F);

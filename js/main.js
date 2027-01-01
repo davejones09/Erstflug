@@ -104,7 +104,7 @@ function benchFilm(e) {
   const x = M.engine(S, e.id); ['#top', '#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#toasts').innerHTML = ''; $('#film').innerHTML = `<div class="t"><h2>${D.BENCH[e.test].name}: ${esc(x.name)}</h2><button class="b" data-a="skipfilm">Überspringen</button></div><div class="u"><span>Prüfstand. ${D.BENCH[e.test].text}</span><b id="hud"></b></div>`; $('#film').hidden = false; ev = x.id; ed = null;
   world.startBench(x.d, x.e, liv(), e.test, e.result, () => { $('#film').hidden = true; ['#top', '#nav', '#panel'].forEach(q => $(q).hidden = false); open('motoren'); dialog(`<h2>${e.result === 'ok' ? 'Bestanden' : 'Triebwerksschaden'}</h2><p>${esc(e.text)}</p><div class="acts"><button class="b p" data-a="close">Weiter</button></div>`); });
 }
-function filmHud() { const f = world.flight, h = $('#hud'); if (!f || !h) return; if (f.ground || f.bench) { h.textContent = f.hud || ''; return; } const a = Math.max(0, f.g.position.y - f.gy) * 3; h.textContent = `${n0(Math.min(f.spd * 2.4, f.g.userData.jet ? 520 : 420))} km/h · ${n0(a)} m`; }
+function filmHud() { const f = world.flight, h = $('#hud'); if (!f || !h) return; if (f.ground || f.bench) { h.textContent = f.hud || ''; return; } h.textContent = `${n0(f.spd * 3.6)} km/h · ${n0(f.hoch || 0)} m`; }
 function broke() {
   const r = S.rescues, ms = S.models.filter(m => m.phase === 'serie' && !m.retired);
   dialog(`<h2>Das Geld ist aus</h2><p>Dein Konto steht seit 45 Tagen im Minus (${kr(S.cash)}). So kann es weitergehen:</p>
