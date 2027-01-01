@@ -1,7 +1,7 @@
 // Baut aus einem Entwurf das 3D-Flugzeug. Nase zeigt nach +x, oben ist +y.
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
-import { ENGINES } from './data.js';
+import { ENGINES, abreast } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
 const PRIMER = '#93a05a';
@@ -15,7 +15,7 @@ const exhaust = () => std('exhaust', { color: 0x5d5148, roughness: .55, metalnes
 const frameM = () => std('frame', { color: 0xc9a46a, roughness: .8 });
 const frameS = () => std('frameS', { color: 0x8c979c, roughness: .5, metalness: .6 });
 const disk = new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false });
-const look = { holz: { rough: .7, metal: 0, base: '#efe7d0' }, stahl: { rough: .48, metal: .08, base: '#eceeea' }, alu: { rough: .3, metal: .72, base: '#e3e8ea' } };
+const look = { holz: { rough: .7, metal: 0, base: '#efe7d0' }, stahl: { rough: .48, metal: .08, base: '#eceeea' }, alu: { rough: .3, metal: .72, base: '#e3e8ea' }, titan: { rough: .36, metal: .8, base: '#cfc9be' } };
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; return o; };
 
 // Glatte Kurve durch Stützpunkte ohne Überschwingen
@@ -28,7 +28,7 @@ function curve(pts) {
 
 /* ---------- Rumpfform (Meter ab Nase) ---------- */
 export function form(d) {
-  const L = d.len, R = d.dia / 2, small = d.dia < 1.5, twin = d.engCount === 2, radial = ENGINES[d.engine].kw > 300;
+  const L = d.len, R = d.dia / 2, small = d.dia < 1.5, twin = d.engCount > 1, radial = !ENGINES[d.engine].type && ENGINES[d.engine].kw > 300;
   const rows = Math.ceil(d.seats / 2), end = R * (.06 + .34 * d.tail), F = { L, R, small, end };
   let top, bot, wid, mid, pow, tum;
   if (small) {
@@ -46,14 +46,14 @@ export function form(d) {
     const n = d.nose, ln = F.nose = R * (1.75 + 1.5 * n), boxy = d.wingPos === 'hoch', t0 = L * lerp(.56, .64, d.tail), dr = -R * (.34 - .04 * n);
     F.ws0 = ln * .42; F.ws1 = F.ws0 + R * lerp(.5, .78, n); F.ws2 = F.ws1 + R * .8; F.fw = 0;
     const k = twin ? 0 : 1; // einmotorig: stumpfe Front für den Motor
-    top = curve([[0, lerp(dr + .02, R * .3, k)], [.03, lerp(dr + R * .2, R * .34, k)], [ln * .14, lerp(dr + R * .4, R * .36, k)], [F.ws0, R * lerp(.26, .4, k)], [F.ws1, R * .83], [F.ws1 + R * .9, R], [t0, R], [lerp(t0, L, .55), R * (.82 + .1 * d.tail)], [L, end + R * .3]]);
-    bot = curve([[0, lerp(dr - .02, -R * .62, k)], [.03, lerp(dr - R * .2, -R * .66, k)], [ln * .14, lerp(dr - R * .38, -R * .74, k)], [ln * .5, -R * .84], [ln, -R * (boxy ? 1.03 : 1)], [t0, -R * (boxy ? 1.03 : 1)], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .1]]);
-    wid = curve([[0, lerp(.02, R * .52, k)], [.03, lerp(R * .22, R * .55, k)], [ln * .14, lerp(R * .46, R * .62, k)], [F.ws0, R * lerp(.73, .8, k)], [ln, R * .99], [t0, R], [lerp(t0, L, .5), R * .62], [L, R * .07]]);
+    top = curve([[0, lerp(dr + .02, R * .3, k)], [R * .05, lerp(dr + R * .25, R * .34, k)], [ln * .14, lerp(dr + R * .4, R * .36, k)], [F.ws0, R * lerp(.26, .4, k)], [F.ws1, R * .83], [F.ws1 + R * .9, R], [t0, R], [lerp(t0, L, .55), R * (.82 + .1 * d.tail)], [L, end + R * .3]]);
+    bot = curve([[0, lerp(dr - .02, -R * .62, k)], [R * .05, lerp(dr - R * .25, -R * .66, k)], [ln * .14, lerp(dr - R * .38, -R * .74, k)], [ln * .5, -R * .84], [ln, -R * (boxy ? 1.03 : 1)], [t0, -R * (boxy ? 1.03 : 1)], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .1]]);
+    wid = curve([[0, lerp(.02, R * .52, k)], [R * .05, lerp(R * .27, R * .55, k)], [ln * .14, lerp(R * .46, R * .62, k)], [F.ws0, R * lerp(.73, .8, k)], [ln, R * .99], [t0, R], [lerp(t0, L, .5), R * .62], [L, R * .07]]);
     mid = curve([[0, dr], [ln * .6, -R * .1], [ln, 0], [t0, 0], [L, end + R * .2]]);
     pow = curve([[0, 2], [ln * .6, 2.15], [ln * 1.2, boxy ? 3.1 : 2.1], [t0, boxy ? 3.1 : 2.1], [L, 2]]); tum = () => 0;
   }
   if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
-    const n = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64];
+    const n = Math.ceil(d.seats / abreast(d.dia)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64];
     const ex = F.cabEnd + .4; F.holds = d.door === 1 ? [[Math.min(L * .62, ex - 1.1), .8, -R * .85, -R * .25]] : d.door === 2 ? [[Math.min(L * .62, ex - 1.9), 1.6, -R * .6, R * .65]] : d.door === 4 ? [[F.ws2 + .25, 1.05, -R * .93, -R * .36], [Math.min(L * .62, F.cabEnd - .9), 1.05, -R * .93, -R * .36]] : []; const rs = L * lerp(.56, .64, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, 3.2)] : null;
   } else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; }
   F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
@@ -102,7 +102,7 @@ function paint(d, liv, primed, F) {
         fill([[F.ws2, 9], [L, 9], [L, F.end + R * .1], [L * .8, R * .34], [F.ws2, R * .3], [0, F.at(0).m + .01], [0, 9]], '#f7f6f0', .4, 0);
         fill([[0, F.at(0).m + R * .02], [F.ws0, R * .1], [F.ws2, R * .3], [L * .78, R * .3], [L, F.end + R * .34], [L, F.end + R * .1], [L * .78, -R * .1], [F.ws2, -R * .1], [0, F.at(0).m - R * .06]], col, .36, 0);
         fill([[F.ws0 * .5, F.at(F.ws0 * .5).m - R * .2], [F.ws2, -R * .17], [L * .78, -R * .17], [L, F.end + R * .05], [L, F.end], [L * .78, -R * .25], [F.ws2, -R * .25]], col2, .36, 0);
-        fill([[0, 9], [F.ws0, 9], [F.ws0, R * .2], [F.ws0 * .35, F.at(F.ws0 * .35).m + R * .1], [0, F.at(0).m + .02]], '#23292d', .8, 0);
+        fill([[F.ws0 * .42, 9], [F.ws0, 9], [F.ws0, R * .2], [F.ws0 * .6, F.at(F.ws0 * .6).m + R * .2], [F.ws0 * .42, F.at(F.ws0 * .42).t - R * .05]], '#23292d', .8, 0);
       }
     } else if (mono && !primed) fill([[0, 9], [small ? F.fw : F.ws0, 9], [small ? F.fw : F.ws0, R * .3], [0, F.at(0).m + R * .1]], '#23292d', .85, 0);
     // Blechstöße
@@ -123,8 +123,8 @@ function paint(d, liv, primed, F) {
       const pane = (v0, v1, x0, x1) => { for (const [k, rf] of [[g, 0], [q, 1]]) { k.beginPath(); k.moveTo(X(x0), v0[0] * H); k.lineTo(X(x1), v1[0] * H); k.lineTo(X(x1), v1[1] * H); k.lineTo(X(x0), v0[1] * H); k.closePath(); k.fillStyle = rf ? orm(.06, .35) : '#16242e'; k.fill(); } g.strokeStyle = 'rgba(15,22,28,.8)'; g.lineWidth = 3; g.stroke(); };
       void tp; const lo = F.v(a + .1, yb * .9), lo2 = F.v(b, R * .36); if (one) pane([0, lo], [0, lo2], a + .05, b); else { pane([.006, lo * .52], [.007, lo2 * .5], a + .05, b - .03); pane([lo * .58, lo], [lo2 * .56, lo2], a + .07, b + .02); }
       glass([[b + .1, R * .34], [b + .1, R * .68], [b + R * .34, R * .7], [b + R * .46, R * .36]]);
-      const x0 = F.ws2 + R * .55, pitch = .8 + d.comfort * .1, rows = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2));
-      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch, [ww, hh, rr] = { rect: [.3, R * .36, .09], rund: [.34, .34, .168], oval: [.27, R * .46, .133], panorama: [Math.min(.56, pitch - .16), R * .5, .11], modern: [.36, R * .56, .12], dimm: [.44, R * .68, .15] }[win]; if (x > F.cabEnd) break; if (F.front && x < F.door[1] + .1) continue; glass(round(x + (.3 - ww) / 2, R * .31 - hh / 2, ww, hh, rr)); }
+      const x0 = F.ws2 + R * .55, pitch = .8 + d.comfort * .1, rows = Math.ceil(d.seats / abreast(d.dia));
+      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch, [ww, hh, rr] = { rect: [.3, Math.min(.38, R * .36), .09], rund: [.34, .34, .168], oval: [.27, Math.min(.43, R * .46), .133], panorama: [Math.min(.56, pitch - .16), Math.min(.5, R * .5), .11], modern: [.33, Math.min(.47, R * .56), .12], dimm: [.4, Math.min(.58, R * .68), .15] }[win]; if (x > F.cabEnd) break; if (F.front && x < F.door[1] + .1) continue; glass(round(x + (.3 - ww) / 2, R * .31 - hh / 2, ww, hh, rr)); }
       if (z < 0) { const [a0, a1, b0, b1] = F.door; line(round(a0, b0, a1 - a0, b1 - b0, .1), 3.5); if (d.pdoor === 'doppel') line([[(a0 + a1) / 2, b0], [(a0 + a1) / 2, b1]], 3); fill(round(d.pdoor === 'doppel' ? (a0 + a1) / 2 + .06 : a1 - .17, -R * .05, .1, .03, .01), '#4a545a'); glass(round((a0 + (d.pdoor === 'doppel' ? (a0 + a1) / 2 : a1)) / 2 - .1, R * .2, .2, .22, win === 'rund' ? .099 : .06)); } else { const e = F.cabEnd - .5; line(round(e, -R * .25, .5, R * .92, .09), 3); }
       const dx = F.cabEnd + .4;
       void dx; if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .07), 3.5);
@@ -179,7 +179,7 @@ function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new 
 export function buildPlane(d, liv = {}) {
   liv = { color: '#1f4e79', color2: '#e2582a', ...liv };
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const E = ENGINES[d.engine], pr = E.prop / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount === 2, radial = E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
+  const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
   const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group() };
 
   // Gerippe: Spanten und Stringer in der echten Rumpfform
@@ -245,7 +245,7 @@ export function buildPlane(d, liv = {}) {
   // Triebwerke
   const props = [], spinM = new THREE.MeshStandardMaterial({ color: liv.base ? '#2b3034' : liv.color2, roughness: .3, metalness: .15 }), cowlC = liv.base ? liv.color : liv.color;
   const prop = (x, y, z) => {
-    const g = new THREE.Group(), sr = radial ? .17 : .15, sp = mesh(new THREE.LatheGeometry([[0, .3], [.045, .28], [.09, .22], [.13, .12], [.15, 0], [.15, -.04]].map(([a, b]) => new THREE.Vector2(a / .15 * sr, b * (radial ? 1 : 1.1))), 24), spinM); sp.rotation.z = -Math.PI / 2; const bl = new THREE.Group(), n = radial ? 3 : 2, bg = bladeGeo(pr);
+    const g = new THREE.Group(), sr = radial ? .17 : .15, sp = mesh(new THREE.LatheGeometry([[0, .3], [.045, .28], [.09, .22], [.13, .12], [.15, 0], [.15, -.04]].map(([a, b]) => new THREE.Vector2(a / .15 * sr, b * (radial ? 1 : 1.1))), 24), spinM); sp.rotation.z = -Math.PI / 2; const bl = new THREE.Group(), n = tp ? 4 : radial ? 3 : 2, bg = bladeGeo(pr);
     for (let i = 0; i < n; i++) { const h = new THREE.Group(), b = mesh(bg, blade()), t = mesh(new THREE.BoxGeometry(.016, pr * .07, pr * .075), std('tip', { color: 0xf0c02c })); t.position.y = pr * .93; t.rotation.y = -.36 + Math.PI / 2 - 1.22; h.add(b, t); h.rotation.x = i / n * Math.PI * 2; bl.add(h); }
     const dk = new THREE.Mesh(new THREE.CircleGeometry(pr, 40), disk); dk.rotation.y = Math.PI / 2; dk.visible = false; g.add(sp, bl, dk); g.position.set(x, y, z); parts.engines.add(g); props.push({ bl, dk });
   };
@@ -254,8 +254,20 @@ export function buildPlane(d, liv = {}) {
     const cg = new THREE.CylinderGeometry(.06, .075, r * .42, 8); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, c = new THREE.Mesh(cg, steel()); c.position.set(x - .15, Math.cos(a) * r * .46, Math.sin(a) * r * .46); c.rotation.x = a; g.add(c); } const hub = new THREE.Mesh(new THREE.SphereGeometry(r * .26, 14, 10), steel()); hub.position.x = x - .14; g.add(hub); g.position.set(0, y, z); parts.engines.add(g);
   };
   let propY = 0;
-  if (twin) {
-    const ez = Math.max(R + pr + .3, half * .3), q = ez / half, le = leX(q), ch = root0 * fix(q), ey = wzY(ez) + (high ? -ch * .02 : ch * .05), r = radial ? .56 : .36, ex = le + (radial ? 1.15 : 1.05), tail = le - ch * (high ? .95 : 1.12); propY = ey;
+  // Strahltriebwerk als Gondel: Einlauf, Fan, Düse
+  const pod = (x, y, z, side) => {
+    const r = E.dia * .58, len = E.dia * (E.sfc < 75 ? 2.9 : 3.8), g = new THREE.Group(); g.add(loft([[-.34, 0, r * .8, r * .8], [-.06, 0, r * .8, r * .8], [0, 0, r * .88, r * .88], [-.07, 0, r * .97, r * .97], [-len * .25, 0, r * 1.04, r * 1.04], [-len * .6, 0, r, r], [-len * .92, 0, r * .74, r * .74], [-len * .9, 0, r * .62, r * .62]], cowlC));
+    const lip = mesh(new THREE.TorusGeometry(r * .88, r * .07, 8, 30), steel()); lip.rotation.y = Math.PI / 2; lip.position.x = -.02; const fan = new THREE.Group(), fb = new THREE.PlaneGeometry(r * .17, r * .76); for (let i = 0; i < 18; i++) { const h = new THREE.Group(), b = new THREE.Mesh(fb, blade()); b.position.y = r * .42; b.rotation.y = Math.PI / 2 - .6; h.add(b); h.rotation.x = i / 18 * Math.PI * 2; fan.add(h); } fan.position.x = -.3;
+    const sp = mesh(new THREE.ConeGeometry(r * .2, r * .5, 16), spinM); sp.rotation.z = -Math.PI / 2; sp.position.x = -.3 + r * .24; const bk = mesh(new THREE.CircleGeometry(r * .8, 24), dark()); bk.rotation.y = Math.PI / 2; bk.position.x = -.36; const noz = mesh(new THREE.ConeGeometry(r * .4, r * 1.1, 18), exhaust()); noz.rotation.z = Math.PI / 2; noz.position.x = -len * .95; const nb = mesh(new THREE.CircleGeometry(r * .66, 24), dark()); nb.rotation.y = -Math.PI / 2; nb.position.x = -len * .86;
+    g.add(lip, fan, sp, bk, noz, nb); g.position.set(x, y, z); parts.engines.add(g); props.push({ bl: fan, dk: { visible: false }, jet: 1 }); return { r, len };
+  };
+  if (jet) {
+    const n = d.engCount, pos = d.engPos === 'fluegel' ? 'w' : 'h', r = E.dia * .58, len = E.dia * (E.sfc < 75 ? 2.9 : 3.8), pyl = (a, c, h, w) => { const o = mesh(new THREE.BoxGeometry(...a), new THREE.MeshStandardMaterial({ color: fairP, roughness: .4 })); o.position.set(...c); parts.engines.add(o); void h; void w; }, fairP = liv.base || '#f3f2ec'; propY = 2;
+    if (pos === 'w') for (const z of [1, -1]) for (const k of n === 4 ? [.34, .62] : [.34]) { const ze = Math.max(half * k, R + r + .5), q = ze / half, ch = root0 * fix(q), le = leX(q), y = wzY(ze) - r - ch * .09; pod(le + len * .52, y, z * ze); pyl([len * .62, r * .5 + ch * .1, .12], [le - len * .05, y + r * 1.02, z * ze]); propY = Math.min(propY, y - r - .28); }
+    else { const xf = -L * .665, y = R * .3; for (const z of [1, -1]) { const w = F.at(-xf + len * .5).w, ze = w + r + Math.max(.16, r * .35); pod(xf, y, z * ze); pyl([len * .5, .13, ze - w * .5], [xf - len * .48, y, z * (ze + w * .5) / 2]); if (n === 4) { pod(xf, y, z * (ze + r * 2.25)); } } }
+    if (n === 3) { const xf = -L * .76, c = F.at(-xf + len * .3); pod(xf, c.t + r * .95, 0); pyl([len * .8, r * .7, r * .7], [xf - len * .5, c.t + r * .15, 0]); }
+  } else if (twin) for (let pair = 0; pair < d.engCount / 2; pair++) {
+    const ez = Math.max(R + pr + .3, half * .3) + pair * (pr * 2 + .7), q = ez / half, le = leX(q), ch = root0 * fix(q), ey = wzY(ez) + (high ? -ch * .02 : ch * .05), r = radial ? .56 : tp ? .3 + E.kw * .00016 : .36, ex = le + (radial ? 1.15 : tp ? r * 3.1 : 1.05), tail = le - ch * (high ? .95 : 1.12); propY = ey;
     for (const z of [1, -1]) {
       if (radial) { ringCowl(ex, ey, z * ez, r, .78); const n = loft([[ex - .5, 0, r * .84, r * .84], [ex - .95, 0, r * .86, r * .84], [le - ch * .3, -r * .12, r * .8, r * .74], [le - ch * .7, -r * .1, r * .5, r * .5], [tail, 0, .03, .03]], cowlC); n.position.set(0, ey, z * ez); parts.engines.add(n); }
       else { const n = loft([[ex, 0, .02, .02], [ex, 0, r * .62, r * .68], [ex - .05, 0, r * .74, r * .8], [ex - .35, 0, r * .9, r * .95, 2.6], [le - ch * .15, 0, r * .88, r * .9, 2.6], [le - ch * .65, 0, r * .45, r * .5], [tail, 0, .03, .03]], cowlC); n.position.set(0, ey, z * ez); parts.engines.add(n); for (const k of [-1, 1]) { const i = mesh(new THREE.SphereGeometry(r * .24, 12, 8), dark()); i.scale.set(.35, .6, 1); i.position.set(ex, ey + .03, z * ez + k * r * .4); parts.engines.add(i); } }
@@ -272,7 +284,7 @@ export function buildPlane(d, liv = {}) {
 
   // Fahrwerk
   const wr = small ? .2 : .2 + d.dia * .12, gy = Math.min(-R - .3 - wr, propY - pr - .22, wy - .42 - wr), gx = -(xw + root0 * .56 + Math.tan(sw) * d.span * .1), spats = small && !d.retract && d.comfort > 0, fairC = liv.base || (small ? '#f3f2ec' : liv.color);
-  const ez = Math.max(R + pr + .3, half * .3), gz = twin && !high ? ez : Math.max(R + .5, d.span * .095);
+  const ez = Math.max(R + pr + .3, half * .3), gz = twin && !high && !jet ? ez : jet ? Math.max(R + .6, half * .19) : Math.max(R + .5, d.span * .095);
   const spat = (x, y, z, r) => { const o = loft([[r * 1.75, .02, .01, .01], [r * 1.45, 0, r * .5, r * .34], [r * .7, 0, r * .84, r * .5], [0, .02, r * .9, r * .52], [-r * 1.1, .06, r * .55, r * .36], [-r * 2.5, .14, .015, .015]], fairC); o.position.set(x, y + r * .22, z); const s = loft([[r * 1.4, 0, .02, r * .1], [0, 0, .03, r * .55], [-r * 1.6, .05, .02, r * .1]], liv.color); s.position.set(x, y + r * .25, z); parts.gear.add(o, s); };
   for (const z of [1, -1]) {
     const hub = V(gx, gy + wr, z * gz); parts.gear.add(wheel(wr, hub.x, hub.y, hub.z)); if (!small) parts.gear.add(wheel(wr, hub.x, hub.y, hub.z + z * wr * .78));
@@ -288,8 +300,11 @@ export function buildPlane(d, liv = {}) {
   const shared = new Set([disk]);
   root.userData = {
     ground: -gy, len: L, span: d.span, wy, parts,
-    spin(v) { for (const p of props) { p.bl.rotation.x += v; const fast = Math.abs(v) > .35; p.dk.visible = fast; p.bl.visible = !fast || Math.abs(v) < .6; } },
+    spin(v) { for (const p of props) { p.bl.rotation.x += v; const fast = Math.abs(v) > .35 && !p.jet; p.dk.visible = fast; p.bl.visible = !fast || Math.abs(v) < .6; } },
     door: openDoor,
+    jet, doorAt: { x: -(F.door[0] + F.door[1]) / 2 + L * .4, y: F.door[2], z: F.at((F.door[0] + F.door[1]) / 2).w },
+    // Flügel nach oben biegen (Biegetest), a = Auslenkung der Spitze in Metern
+    bend(a) { const y = z => a * (Math.max(0, Math.abs(z) - R) / (half - R)) ** 2; for (const o of wm) { const p = o.geometry.attributes.position, b = o.userData.p0 ??= p.array.slice(); for (let i = 0; i < p.count; i++) p.setY(i, b[i * 3 + 1] + y(b[i * 3 + 2])); p.needsUpdate = true; } for (const g of [parts.engines, parts.wings]) for (const o of g.children) if (!wm.includes(o)) { o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + y(o.position.z); } },
     gearUp(on) { if (d.retract) parts.gear.visible = !on; },
     // p: Baufortschritt 0..1
     stage(p) {

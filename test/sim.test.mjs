@@ -71,3 +71,33 @@ console.log('OK Umrüster');
   for (const [i, c] of D.CARGO.entries()) { const d = { ...G.fresh('linie'), wingPos: 'hoch', door: i }; assert.ok(G.computeStats(d, S).runway > 0, c.name); }
 }
 console.log('OK Ausbau');
+
+/* ---------- Jetzeitalter ---------- */
+{
+  const S = G.newGame({ name: 'J', loc: 'mitte', diff: 'normal', seed: 6 }); S.cash = 9e6; for (const k of Object.keys(D.RESEARCH)) if (!['mantel', 'titan'].includes(k)) S.research.done[k] = 1; S.day = 9 * 365;
+  for (const p of ['regio', 'business', 'regiojet']) { const d = G.fresh(p); d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30;
+    console.log(p, { wx: d.wx, mtow: s.mtow, oew: s.oew, cruise: s.cruise | 0, range: s.range | 0, runway: s.runway, climb: +s.climb.toFixed(1), margin: s.margin | 0, kosten: c | 0, labor: s.labor, sk: +s.seatKm.toFixed(1), cargoMax: s.cargoMax, entw: G.devCost(s, d, S), v: Object.keys(D.SEGMENTS).map(k => k + ' ' + (G.valueFor(k, d, s, S) / 1000 | 0)).filter(x => !x.endsWith(' 0')).join() }, s.block, s.warns.map(w => w.t));
+    assert.equal(s.block.length, 0); assert.ok(!s.warns.some(w => w.bad), p);
+    const r = G.computeStats({ ...d, win: 'rect' }, S); assert.ok(r.life < s.life && r.warns.some(w => w.id === 'risse'));
+    if (s.jet) { const a = G.computeStats({ ...d, sweep: 30 }, S), b = G.computeStats({ ...d, sweep: 5 }, S); assert.ok(a.cruise > b.cruise && a.runway > b.runway, 'Pfeilung'); const f = G.computeStats({ ...d, engine: d.engine === 'j14' ? 'f16' : 'f45' }, S); assert.ok(f.range > s.range, 'Turbofan'); }
+  }
+  const d = G.fresh('regiojet'); d.name = 'X'; assert.match(G.startProject(S, d), /Großhalle/); G.build(S, 'gross'); for (let i = 0; i < 152; i++) G.tick(S); assert.equal(S.big.length, 3); assert.equal(G.startProject(S, d), null);
+}
+function lang(diff, seed, years) {
+  const S = G.newGame({ name: 'L', loc: 'mitte', diff, seed }), plan = ['schule', 'reise', 'linie', 'regio', 'business', 'regiojet', 'linie', 'business', 'regiojet'], t = {}; let n = 0, broke = 0;
+  const want = ['ganzmetall', 'lehrenbau', 'klappen', 'lader', 'druckkabine', 'laminar', 'fahrwerk', 'turboprop', 'funknav', 'korrosion', 'strahl', 'pfeil', 'mantel', 'titan', 'winglets'];
+  for (let i = 0; i < 365 * years; i++) {
+    const p = plan[n], ready = p && (D.PROFILES[p].req || []).every(r => G.has(S, r)), busy = S.models.some(m => m.phase !== 'serie');
+    if (ready && !busy) { const d = G.fresh(p); d.name = p + n; if (p === 'linie' && !D.PROFILES[p].req) d.mats = G.has(S, 'ganzmetall') ? { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' } : { ...d.mats, fluegel: 'stahl' }; if (G.has(S, 'mantel') && d.engine[0] === 'j') d.engine = d.engine === 'j14' ? 'f16' : 'f45'; d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S); if (S.cash > G.devCost(s, d, S) + G.protoCost(s) + 90000 * (n > 0) && !G.startProject(S, d)) { t[d.name] = Math.round(G.yearOf(S) * 10) / 10; n++; } }
+    if (!S.research.active) { const r = want.find(k => !G.has(S, k) && !G.missing(S, k)); if (r && S.cash > D.RESEARCH[r].cost + 150000) G.startResearch(S, r); }
+    for (const b of ['buero', 'gross', 'kantine', 'montage']) if (!S.halls.some(h => h.b === b) && S.cash > D.BUILDINGS[b].cost + 350000 && (b !== 'gross' || G.has(S, 'druckkabine'))) { G.build(S, b); break; }
+    if (i % 30 === 0 && S.cash > 500000) { if (S.engineers < G.staffMax(S, 'engineers')) S.engineers++; if (S.orders.length > 2 && S.workers < G.staffMax(S, 'workers')) S.workers += 2; }
+    G.tick(S); for (const e of S.inbox) if (e.type === 'broke') { broke++; if (!S.rescues.loan) G.rescue(S, 'loan'); else if (!S.rescues.investor) G.rescue(S, 'investor'); else G.giveUp(S); } S.inbox = [];
+    for (const m of S.models) if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { const c = D.TESTS[id].cond; G.planTest(S, m, id, c === 'schnee' || c === 'kalt' ? 'frost' : c === 'regen' ? 'kap' : m.at !== 'home' ? 'home' : undefined); break; }
+    for (const q of [...S.inquiries]) { let p = q.guess; for (let k = 0; k < 3 && S.inquiries.includes(q); k++) { const r = G.bid(S, q, p); p = r.r === 'counter' ? r.price : p * .9; } }
+    assert.ok(Number.isFinite(S.cash));
+  }
+  return { diff, seed, broke, over: S.over, t, del: S.delivered, eng: S.engineers, work: S.workers, sold: S.models.map(m => m.name + ':' + m.sold).join(' '), share: Object.keys(D.SEGMENTS).map(k => k + ' ' + Math.round(G.marketShare(S, k).me * 100)).join(' '), h: S.hist.length && S.hist.filter((_, i) => i % 12 === 0).map(x => Math.round(x / 1000)).join(' ') };
+}
+for (const [d, s] of [['normal', 3], ['normal', 8], ['schwer', 4], ['leicht', 5]]) console.log(JSON.stringify(lang(d, s, 17)));
+console.log('OK Jets');
