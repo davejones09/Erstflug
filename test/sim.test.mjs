@@ -101,3 +101,17 @@ function lang(diff, seed, years) {
 }
 for (const [d, s] of [['normal', 3], ['normal', 8], ['schwer', 4], ['leicht', 5]]) console.log(JSON.stringify(lang(d, s, 17)));
 console.log('OK Jets');
+
+/* ---------- Triebwerkssparte ---------- */
+{
+  const M = await import('../js/motor.js'), S = G.newGame({ name: 'M', loc: 'mitte', diff: 'normal', seed: 6 }); S.cash = 2e7; S.engineers = 40; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1; S.day = 11 * 365;
+  for (const [n, x] of [['kolben', {}], ['kolben', { zyl: 9, hub: 2.9 }], ['tp', {}], ['tp', { luft: 19 }], ['jet', {}], ['jet', { luft: 92, druck: 8 }], ['fan', {}], ['fan', { luft: 70, druck: 13, tmat: 'legierung', temp: 1280, kammer: 'ring' }]]) { const e = M.engineStats({ ...M.freshEngine(n), ...x }, S); console.log(n, JSON.stringify(x), { kw: e.kw, kn: e.kn, sfc: e.sfc, mass: e.mass, dia: e.dia, prop: e.prop, noise: e.noise, cost: e.cost, value: e.value, life: e.life, over: +e.over.toFixed(2), dev: M.engineDev(e), tage: Math.round(e.effort / 30) }, e.warns); assert.ok(!e.block); assert.ok(e.value > e.cost, n); }
+  const hot = M.engineStats({ ...M.freshEngine('jet'), temp: 1300 }, S), cool = M.engineStats(M.freshEngine('jet'), S); assert.ok(hot.kn > cool.kn && hot.life < cool.life && hot.over > cool.over, 'heiß = stark, aber riskant');
+  const b1 = M.engineStats({ ...M.freshEngine('fan'), neben: .5 }, S), b2 = M.engineStats({ ...M.freshEngine('fan'), neben: 1.4 }, S); assert.ok(b2.sfc < b1.sfc && b2.noise < b1.noise && b2.dia > b1.dia, 'Nebenstrom');
+  assert.match(M.startEngine(S, { ...M.freshEngine('fan'), name: 'A' }), /Triebwerkswerk/); S.halls.push({ b: 'motoren', n: 0, p: 1 }); const d = { ...M.freshEngine('fan'), name: 'Adler 1', temp: 1180 }; assert.equal(M.startEngine(S, d), null);
+  let days = 0, x = S.engines[0]; while (x.phase !== 'serie' && days++ < 2500) { G.tick(S); S.inbox = []; for (const t of Object.keys(D.BENCH)) if (x.tests[t] !== 'ok') { M.bench(S, x.id, t); break; } } assert.equal(x.phase, 'serie'); console.log('Adler', { days, fails: x.fails, rel: x.rel });
+  const p = G.fresh('business'), a = G.computeStats({ ...p, engine: 'f16' }, S), c = G.computeStats({ ...p, engine: 'x' + x.id }, S); assert.ok(c.matTotal < a.matTotal, 'selbst gebaut ist günstiger');
+  x.offer = true; const c0 = x.sold; let sum = 0; for (let i = 0; i < 365 * 3; i++) { G.tick(S); S.inbox = []; if (i % 30 === 0) sum += S.engIncome || 0; } console.log('Verkauf in 3 Jahren', x.sold - c0, 'Gewinn', sum); assert.ok(x.sold > c0);
+  const s2 = JSON.parse(JSON.stringify(S)); G.migrate(s2); assert.ok(D.ENGINES['x' + x.id].own);
+}
+console.log('OK Triebwerke');
