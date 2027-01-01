@@ -2,10 +2,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { buildPlane } from './plane.js';
-import { base } from './sim.js';
+import { base, isBig } from './sim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), L = THREE.MathUtils.lerp, C = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
-const RZ = -150, LINE = [-26, 0, 26, -216, -190, -164, 189, 215, 241], PROTO = V(-78, 0, 0);
+const RZ = -150, LINE = [-26, 0, 26, -216, -190, -164, 189, 215, 241], PROTO = V(-78, 0, 0), BIG = [357, 402, 447], PBIG = 312;
 const LOOKS = {
   klar: { top: 0x3f7fb8, low: 0xcfe2e6, sun: 0xfff0d2, si: 3.1, hi: 1.05, fog: 2600, cloud: .9 },
   wolkig: { top: 0x7f9cae, low: 0xd3dcdb, sun: 0xf4efe2, si: 2, hi: 1.3, fog: 1900, cloud: .96 },
@@ -47,7 +47,7 @@ export class World {
 
     this.buildHall(s); this.buildSide(s);
     // Bäume, Hügel, Wolken
-    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (Math.abs(x) < 290 && z > -170 && z < 190)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
+    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (x > -290 && x < 500 && z > -170 && z < 190)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .4, 3, 5), new THREE.MeshStandardMaterial({ color: 0x5d4a35 }), spots.length), crownG = new THREE.IcosahedronGeometry(2.7, 1); this.leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }); const cr = new THREE.InstancedMesh(crownG, this.leaf, spots.length), M = new THREE.Matrix4(), q0 = new THREE.Quaternion(), col = new THREE.Color();
     spots.forEach(([x, z, k], i) => { M.compose(V(x, 1.5 * k, z), q0, V(k, k, k)); tr.setMatrixAt(i, M); q0.setFromEuler(new THREE.Euler(0, i, 0)); M.compose(V(x, 5 * k, z), q0, V(k, k * (1.1 + (i % 3) * .2), k)); cr.setMatrixAt(i, M); cr.setColorAt(i, col.setHSL(.23 + R() * .07, .42, .13 + R() * .08)); }); s.add(tr, cr);
     const hillM = this.hill = new THREE.MeshStandardMaterial({ color: 0x7c8f66, roughness: 1, flatShading: true }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + R() * .2, q = 2100 + R() * 800, h = 130 + R() * 330, g = new THREE.ConeGeometry(420 + R() * 330, h, 9, 3), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const X = Math.round(p.getX(j)), Y = Math.round(p.getY(j)), Z = Math.round(p.getZ(j)), n = Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7 + i) * 43758.5, q1 = n - Math.floor(n); p.setXYZ(j, X + (q1 - .5) * 110, Y + (q1 - .5) * 60, Z + (q1 * 7 % 1 - .5) * 110); } g.computeVertexNormals(); const o = new THREE.Mesh(g, hillM); o.position.set(Math.cos(a) * q, h * .36, Math.sin(a) * q); s.add(o); }
@@ -98,21 +98,22 @@ export class World {
     const block = (w, hh, d, fl, flat) => { B(w, hh, d, wall, 0, hh / 2, 0, H); B(w + .5, .4, d + .5, flat ? trim : roof, 0, hh + .2, 0, H); for (let f = 0; f < fl; f++) for (const z of [1, -1]) for (let i = 0; i < w / 3 - .5; i++) B(1.7, hh / fl * .5, .12, glass, -w / 2 + 2 + i * 3, hh / fl * (f + .55), z * d / 2, H); };
     let x = 0, z = 0, w = 20;
     if (h.b === 'montage') { x = h.n ? 215 : -190; w = 84; this.mkHall(0, 84, H); B(96, .1, 34, floor, 0, .02, 32); for (const k of [-13, 13]) B(.25, .02, 27, yel, k, .13, 0, H); for (const k of [-20, 7, 33]) B(1.6, 1.9, 1.3, yel, k, .95, 7, H); }
+    if (h.b === 'gross') { x = 380; w = 188; this.mkHall(0, 130, H); for (const k of [-31, 0, 31]) B(.25, .02, 27, yel, k - 15.5, .13, 0, H); for (const k of [-58, -20, 12, 44]) { B(1.3, 2.6, 1.2, yel, k, 1.3, 8, H); B(1.2, 2, 1, trim, k + 4, 1, -11, H); } B(212, .1, 62, floor, 0, .02, 52); }
     if (h.b === 'buero') { x = 57; z = -6; w = 16; block(16, 12, 12, 3, 1); B(4, 3, .4, trim, 0, 1.5, 6.1, H); B(6, .3, 2, iron, 0, 3.1, 7, H); }
     if (h.b === 'lager') { x = -113; z = -2; w = 24; block(24, 8, 26, 1); B(7, 5.5, .3, iron, 0, 2.75, 13.1, H); for (let i = 0; i < 5; i++) B(2, 1.5, 1.6, i % 2 ? yel : trim, -9 + i * 3, .75, 17); }
     if (h.b === 'kantine') { x = 57; z = 30; w = 15; block(15, 4.5, 10, 1, 1); for (let i = 0; i < 4; i++) { B(2, .1, 1, trim, -5 + i * 3.4, .8, 8); B(.15, .8, .15, iron, -5 + i * 3.4, .4, 8); } B(.9, 3, .9, wall, 5, 5.9, -3, H); }
     if (h.b === 'pruef') { x = -78; z = -44; w = 34; block(34, 10, 20, 1); B(12, 7, .3, iron, 0, 3.5, 10.1, H); B(1.4, 7, 1.4, trim, 13, 13, -4, H); }
-    g.add(H); g.position.set(x, 0, z); const cr = new THREE.Group(); B(.8, 26, .8, yel, w / 2 + 3, 13, -4, cr); B(30, .7, .7, yel, w / 2 - 7, 25, -4, cr); B(3, 1.6, 1.6, iron, w / 2 + 6, 24.4, -4, cr); B(.08, 12, .08, iron, w / 2 - 14, 18.6, -4, cr); for (let i = 0; i < 3; i++) B(w * .9, .12, .12, iron, 0, 3 + i * 3, 9, cr); g.add(cr);
-    this.scene.add(g); return { g, H, cr, x, z, w };
+    const sc = h.b === 'gross' ? 1.45 : 1; H.scale.set(sc, sc, sc); g.add(H); g.position.set(x, 0, z); const cr = new THREE.Group(); B(.8, 26, .8, yel, w / 2 + 3, 13, -4, cr); B(30, .7, .7, yel, w / 2 - 7, 25, -4, cr); B(3, 1.6, 1.6, iron, w / 2 + 6, 24.4, -4, cr); B(.08, 12, .08, iron, w / 2 - 14, 18.6, -4, cr); for (let i = 0; i < 3; i++) B(w * .9, .12, .12, iron, 0, 3 + i * 3, 9, cr); g.add(cr);
+    this.scene.add(g); return { g, H, cr, x, z, w, sc };
   }
   // Kamera auf einen Neubau richten
   lookAtHall(k) { const o = this.halls?.get(k); if (!o) return; const r = Math.max(54, o.w * .95); this.fly = { t: V(o.x, 3, o.z), p: V(o.x + r * .5, r * .62, o.z + r * 1.05) }; }
-  syncHalls(S) { this.halls ??= new Map(); const live = new Set(); for (const h of S.halls) { const k = h.b + h.n; live.add(k); if (!this.halls.has(k)) this.halls.set(k, this.building(h)); const o = this.halls.get(k); o.H.scale.y = h.p >= 1 ? 1 : .04 + .9 * h.p; o.cr.visible = h.p < 1; } for (const [k, o] of this.halls) if (!live.has(k)) { this.scene.remove(o.g); this.halls.delete(k); } }
+  syncHalls(S) { this.halls ??= new Map(); const live = new Set(); for (const h of S.halls) { const k = h.b + h.n; live.add(k); if (!this.halls.has(k)) this.halls.set(k, this.building(h)); const o = this.halls.get(k); o.H.scale.y = o.sc * (h.p >= 1 ? 1 : .04 + .9 * h.p); o.cr.visible = h.p < 1; } for (const [k, o] of this.halls) if (!live.has(k)) { this.scene.remove(o.g); this.halls.delete(k); } }
 
   /* ---------- Zeichensaal ---------- */
   buildStudio() {
     const s = this.studio; s.background = new THREE.Color(0x1d4468); s.fog = new THREE.Fog(0x1d4468, 50, 130); s.environmentIntensity = .75;
-    const k = new THREE.DirectionalLight(0xfff4e0, 2.6); k.position.set(14, 22, 16); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, far: 70 }); k.shadow.bias = -.0005; k.shadow.normalBias = .04; const b = new THREE.DirectionalLight(0x9cc8f0, 1.3); b.position.set(-16, 9, -14); s.add(k, b, new THREE.HemisphereLight(0xcfe3f4, 0x1a3a58, .9));
+    const k = new THREE.DirectionalLight(0xfff4e0, 2.6); k.position.set(14, 22, 16); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 }); k.shadow.bias = -.0005; k.shadow.normalBias = .04; const b = new THREE.DirectionalLight(0x9cc8f0, 1.3); b.position.set(-16, 9, -14); s.add(k, b, new THREE.HemisphereLight(0xcfe3f4, 0x1a3a58, .9));
     const g1 = new THREE.GridHelper(200, 200, 0x3f6f98, 0x2f5f88), g2 = new THREE.GridHelper(200, 40, 0x6b9cc4, 0x4f82ac); g2.position.y = .004; s.add(g1, g2); const sh = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: .32 })); sh.rotation.x = -Math.PI / 2; sh.receiveShadow = true; sh.position.y = .008; s.add(sh);
     this.dims = new THREE.Group(); s.add(this.dims); this.wind = null;
   }
@@ -150,9 +151,10 @@ export class World {
     const want = new Map(), put = (k, m, p, x, z, ry, grp) => want.set(k, { m, p, x, z, ry, grp });
     // Umbau: erst altes Flugzeug, dann grundiert, dann neu lackiert
     const conv = (k, m, p, x, z, ry, grp) => p < .3 ? put(k + 'a', { id: m.id, d: base(S, m.ref).d, old: oldLiv(S, m.ref) }, 1, x, z, ry, grp) : p < .78 ? put(k + 'b', m, .82, x, z, ry, grp) : put(k + 'c', m, 1, x, z, ry, grp);
-    S.line.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, LINE[i], 0, 0, this.line); });
-    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) (m.kit ? conv : put)('p' + m.id, m, m.p * .999, PROTO.x, 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, -78 + (m.id % 2) * 4, 33, -.5, this.stand); });
-    let i = 0; for (const m of S.models) for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
+    S.line.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, LINE[i], 0, 0, this.line); }); S.big?.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, BIG[i], 0, 0, this.line); });
+    const last = [...S.models].reverse().find(m => ['dev', 'proto', 'test', 'cert'].includes(m.phase)); this.bigProto = !!last && isBig(last.d);
+    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) (m.kit ? conv : put)('p' + m.id, m, m.p * .999, isBig(m.d) ? PBIG : PROTO.x, 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, isBig(m.d) ? PBIG : -78 + (m.id % 2) * 4, isBig(m.d) ? 50 : 33, -.5, this.stand); });
+    let i = 0, b = 0; for (const m of S.models) if (isBig(m.d)) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && b < 3; k++) put('s' + m.id + k, m, 1, 365 + b++ * 42, 52, -.5, this.park); } else for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
     S.frames.slice(0, 5 - i).forEach((f, j) => put('f' + f.id, { id: f.id, d: base(S, f.ref).d, old: oldLiv(S, f.ref) }, 1, 44 - j * 24, 31, -.6, this.park));
     for (const [k, o] of this.pool) if (!want.has(k) || want.get(k).grp !== o.grp) { o.grp.remove(o.g); o.g.userData.dispose(); this.pool.delete(k); }
     for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...(w.m.old || liv), reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1 }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
@@ -164,6 +166,7 @@ export class World {
     this.mode = mode; let p, t, d = 20;
     if (mode === 'design' && this.ds) { d = Math.max(this.ds.span, this.ds.len) * 1.72; t = V(0, 1.4, 0); p = V(d * .72, d * .42, d * .72); }
     else if (mode === 'bau') { t = V(-62, 0, -10); p = V(0, 150, 262); }
+    else if (mode === 'proto' && this.bigProto) { t = V(316, 3, 12); p = V(368, 27, 96); }
     else if (mode === 'proto') { t = V(-78, 2, 4); p = V(-52, 15, 44); }
     else { t = V(4, 3, -9); p = V(36, 32, 82); }
     const ar = (innerWidth - this.inset.r) / Math.max(1, innerHeight - this.inset.b - 60); if (ar < 1) p.sub(t).multiplyScalar(Math.min(1.9, mode === 'design' ? .98 / ar : .8 / ar + .2)).add(t); // schmaler Bildausschnitt
@@ -174,7 +177,24 @@ export class World {
   setInset(r, b) { if (r !== this.inset.r || b !== this.inset.b) { this.inset = { r, b }; this.view(); } }
 
   /* ---------- Testflug ---------- */
+  // Bodentests: Biegetest, Kältetest, Evakuierung
+  startGround(m, liv, test, cond, result, done) {
+    this.keep = this.w; this.setWeather(cond); const g = buildPlane(m.d, { ...liv, reg: 'EF-' + String(m.id).padStart(3, '0') }), x = new THREE.Group(); this.air.add(g, x); g.position.set(-20, g.position.y, 40); const yel = new THREE.MeshStandardMaterial({ color: 0xe8b62c, roughness: .7 }), u = g.userData, hs = u.span / 2, f = { g, x, gy: g.position.y, ground: test, t: 0, T: { biege: 15, kaelte: 14, evak: 17 }[test], test, cond, result, done, spd: 0, thr: 0, pos: V(0, 0, 0), ppl: [], jk: [] };
+    if (test === 'biege') for (const s of [1, -1]) for (const k of [.45, .7, .95]) { const o = new THREE.Mesh(new THREE.BoxGeometry(.5, 1, .5), yel); o.castShadow = true; o.userData = { z: s * hs * k, k }; x.add(o); f.jk.push(o); }
+    if (test === 'evak') { u.door(true); const d = u.doorAt, run = d.y + f.gy, mat = [0x3d5c74, 0x8a5a3a, 0x5b6b4a, 0xb8442e, 0xd8d2c0].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .9 })), sk = new THREE.MeshStandardMaterial({ color: 0xd6a47e }), bg = new THREE.CapsuleGeometry(.24, .9, 3, 8), hg = new THREE.SphereGeometry(.17, 10, 8); f.d = { x: g.position.x + d.x, y: run, z: d.z, run: run * 1.25 };
+      const len = Math.hypot(run, f.d.run), sl = new THREE.Mesh(new THREE.BoxGeometry(1.1, .22, len), yel); sl.castShadow = true; sl.position.set(f.d.x, run / 2, 40 - d.z - f.d.run / 2); sl.rotation.x = -Math.atan2(run, f.d.run); x.add(sl);
+      for (let i = 0; i < 26; i++) { const p = new THREE.Group(), b = new THREE.Mesh(bg, mat[i % 5]), h = new THREE.Mesh(hg, sk); b.position.y = .75; h.position.y = 1.55; b.castShadow = true; p.add(b, h); p.visible = false; p.userData = { a: (i % 9 - 4) * .22, s: i }; x.add(p); f.ppl.push(p); } }
+    this.flight = f; this.ctl.enabled = false; this.view(); if (test === 'kaelte') this.snd?.(true);
+  }
+  stepGround(dt) {
+    const f = this.flight, g = f.g, u = g.userData, t = f.t += dt, c = this.cam, big = Math.max(u.len, u.span), bad = f.result !== 'ok', hs = u.span / 2; let a = .9 + t * .05, h = .3, r = 1.25;
+    if (f.test === 'biege') { const q = smooth(t, 2, 10.5), top = hs * .24, brk = bad && t > 9.5; let b = top * (brk ? .62 + .06 * Math.sin(t * 30) * Math.exp(-(t - 9.5) * 2) : q); if (t > 12 && !bad) b = top * (1 - smooth(t, 12, 15) * .9); u.bend(b + (t > 7 && !brk ? Math.sin(t * 40) * .008 : 0)); for (const o of f.jk) { const y = f.gy + u.wy + b * o.userData.k ** 2 - .12; o.scale.y = Math.max(.1, y); o.position.set(g.position.x + u.len * .4 - u.len * .46, y / 2, 40 + o.userData.z); } f.hud = `${Math.round(b / top * 150)} % Last`; a = .25 + t * .03; h = .16; }
+    if (f.test === 'kaelte') { f.thr = t < 5 ? 0 : t < 8 ? (bad ? (Math.sin(t * 9) > .2 ? .25 : 0) : .2 * smooth(t, 5, 8)) : bad ? .12 : smooth(t, 8, 11); u.spin(f.thr ? .1 + f.thr * .9 : 0); this.snd?.(f.thr > 0, f); f.hud = `−38 °C · ${f.thr > .5 ? 'läuft' : t < 5 ? 'eine Nacht im Frost' : 'Startversuch'}`; }
+    if (f.test === 'evak') { const d = f.d; let out = 0; for (const p of f.ppl) { const q = t - 1.5 - p.userData.s * (bad ? .55 : .42); p.visible = q > 0; if (q <= 0) continue; out++; const s = Math.min(1, q / 1.1); if (s < 1) p.position.set(d.x + p.userData.a * .5, d.y * (1 - s), 40 - d.z - d.run * s); else { const w = (q - 1.1) * 3.4; p.position.set(d.x + p.userData.a * (1 + w * .9), Math.abs(Math.sin(q * 11)) * .08, 40 - d.z - d.run - w); } } f.hud = `${Math.min(90, Math.round(t * (bad ? 5.6 : 4.7)))} s`; a = -2.35 + t * .03; h = .3; r = .95; }
+    const e = g.position; c.position.set(e.x + Math.cos(a) * big * r, Math.max(1.5, big * h), e.z + Math.sin(a) * big * r); c.fov = 42; c.updateProjectionMatrix(); c.lookAt(e.x - (f.test === 'evak' ? u.len * .1 : 0), f.gy * .8, e.z); if (t >= f.T) this.endFlight();
+  }
   startFlight(m, liv, test, cond, result, done) {
+    if (['biege', 'kaelte', 'evak'].includes(test)) return this.startGround(m, liv, test, cond, result, done);
     this.keep = this.w; this.setWeather(cond); const g = buildPlane(m.d, { ...liv, reg: 'EF-' + String(m.id).padStart(3, '0') }); this.air.add(g); const gy = g.position.y, rw = C(m.s.runway * .55, 130, 620), x0 = -380, z = RZ;
     const abort = test === 'abbruch' || result === 'grounded', P = []; const lift = x0 + rw;
     let T;
@@ -183,8 +203,9 @@ export class World {
     const curve = abort ? null : new THREE.CatmullRomCurve3(P, false, 'centripetal'); curve && (curve.arcLengthDivisions = 400);
     this.flight = { g, gy, rw, x0, lift, curve, len: curve?.getLength(), T, t: 0, test, cond, result, done, cut: -1, crash: result === 'crash', pos: V(0, 0, 0), bank: 0, spd: 0 }; if (this.flight.crash) this.flight.T = 27; this.ctl.enabled = false; this.view(); this.snd?.(true);
   }
-  endFlight() { const f = this.flight; if (!f) return; this.flight = null; this.air.remove(f.g); f.g.userData.dispose(); this.setWeather(this.keep); this.cam.up.set(0, 1, 0); this.snd?.(false); this.goto('proto', true); this.view(); f.done(); }
+  endFlight() { const f = this.flight; if (!f) return; this.flight = null; this.air.remove(f.g); if (f.x) { this.air.remove(f.x); f.x.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } f.g.userData.dispose(); this.setWeather(this.keep); this.cam.up.set(0, 1, 0); this.snd?.(false); this.goto('proto', true); this.view(); f.done(); }
   stepFlight(dt) {
+    if (this.flight.ground) return this.stepGround(dt);
     const f = this.flight, g = f.g; f.t += dt; const t = f.t, pos = g.position, old = f.pos.copy(pos).clone(); let pitch = 0, bank = 0, yaw = 0, thr = 1;
     if (!f.curve) { const go = 7, top = f.rw * .55; if (t < 2) { pos.set(f.x0, f.gy, RZ); thr = t / 2; } else if (t < go) { const q = (t - 2) / (go - 2); pos.set(f.x0 + top * q * q, f.gy, RZ); } else { const q = C((t - go) / 4.5, 0, 1); pos.set(f.x0 + top + top * .9 * (2 * q - q * q), f.gy, RZ); pitch = -.035 * Math.sin(q * Math.PI); thr = .15; } }
     else {

@@ -24,7 +24,8 @@ export const DIFF = {
 export const MATERIALS = {
   holz: { name: 'Holz und Stoff', mass: .86, cost: .55, life: .5, time: .85, maxMtow: 2600, smooth: 1.06, text: 'Billig und leicht, hält aber nicht lange. Nur für Kleine.' },
   stahl: { name: 'Stahlrohr', mass: 1.17, cost: .72, life: .85, time: 1, maxMtow: 9000, smooth: 1.1, text: 'Sehr fest und günstig, aber schwer.' },
-  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 20000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
+  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 90000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
+  titan: { name: 'Titan', mass: .84, cost: 4.6, life: 1.45, time: 1.45, maxMtow: 400000, smooth: 1, needs: 'titan', text: 'Fest, leicht und hitzefest. Sehr teuer und aufwendig zu bauen.' },
 };
 export const MAT_GROUPS = { rumpf: 'Rumpf', fluegel: 'Flügel', leitwerk: 'Leitwerk' };
 
@@ -32,6 +33,12 @@ export const ENGINES = {
   k4: { name: 'Falk K4', kw: 88, mass: 112, price: 3400, sfc: .31, rel: .9, noise: 68, prop: 1.9, text: 'Vierzylinder, sparsam' },
   k6: { name: 'Falk K6', kw: 170, mass: 205, price: 7200, sfc: .305, rel: .92, noise: 74, prop: 2.15, text: 'Sechszylinder, kräftig' },
   r9: { name: 'Orion R9', kw: 445, mass: 430, price: 19500, sfc: .30, rel: .88, noise: 83, prop: 2.8, text: 'Neunzylinder-Sternmotor, schwer' },
+  t7: { name: 'Orion T7', type: 'tp', kw: 720, mass: 190, price: 46000, sfc: .36, noise: 79, prop: 2.5, needs: 'turboprop', text: 'Turboprop, leicht und zuverlässig' },
+  t20: { name: 'Orion T20', type: 'tp', kw: 1750, mass: 520, price: 98000, sfc: .33, noise: 84, prop: 3.6, needs: 'turboprop', text: 'Turboprop für Regionalflugzeuge' },
+  j14: { name: 'Falk J14', type: 'jet', kn: 14, mass: 210, price: 72000, sfc: 100, noise: 103, dia: .72, needs: 'strahl', text: 'Turbojet, klein, laut und durstig' },
+  j40: { name: 'Falk J40', type: 'jet', kn: 42, mass: 1050, price: 165000, sfc: 88, noise: 109, dia: 1.02, needs: 'strahl', text: 'Turbojet für Regionaljets' },
+  f16: { name: 'Vega F16', type: 'jet', kn: 17, mass: 330, price: 108000, sfc: 62, noise: 92, dia: .95, needs: 'mantel', text: 'Früher Turbofan, viel sparsamer und leiser' },
+  f45: { name: 'Vega F45', type: 'jet', kn: 47, mass: 1180, price: 235000, sfc: 58, noise: 97, dia: 1.32, needs: 'mantel', text: 'Turbofan für Regionaljets' },
 };
 export const COCKPIT = [
   { name: 'Einfach', mass: 15, cost: 500, text: 'Nur Sichtflug am Tag' },
@@ -58,6 +65,12 @@ export const RESEARCH = {
   fahrwerk: { branch: 'Antrieb und Technik', name: 'Einziehfahrwerk', effort: 400, cost: 20000, text: 'Schneller, aber schwerer und teurer.' },
   lader: { branch: 'Antrieb und Technik', name: 'Kompressorlader', effort: 500, cost: 30000, text: 'Zugekaufte Motoren leisten 10 % mehr.' },
   funknav: { branch: 'Antrieb und Technik', name: 'Funknavigation', effort: 440, cost: 25000, text: 'Schaltet das beste Cockpit frei.' },
+  druckkabine: { branch: 'Materialien', name: 'Druckkabine', effort: 1500, cost: 60000, needs: 'ganzmetall', from: 1951, text: 'Fliegen über dem Wetter und Platz für größere Rümpfe. Vorsicht bei eckigen Fenstern!' },
+  titan: { branch: 'Materialien', name: 'Titanverarbeitung', effort: 4800, cost: 420000, needs: 'druckkabine', from: 1960, text: 'Schaltet Titan frei.' },
+  pfeil: { branch: 'Aerodynamik', name: 'Pfeilflügel', effort: 2400, cost: 140000, needs: 'laminar', from: 1954, text: 'Pfeilung bis 35°: Jets fliegen damit deutlich schneller.' },
+  turboprop: { branch: 'Antrieb und Technik', name: 'Turboprop', effort: 2600, cost: 160000, needs: 'lader', from: 1953, text: 'Schaltet die Orion T7 und T20 frei.' },
+  strahl: { branch: 'Antrieb und Technik', name: 'Strahltriebwerk', effort: 5200, cost: 450000, needs: ['turboprop', 'fahrwerk', 'druckkabine'], from: 1956, text: 'Schaltet Turbojets frei. Das Jetzeitalter beginnt.' },
+  mantel: { branch: 'Antrieb und Technik', name: 'Mantelstrom', effort: 7500, cost: 900000, needs: 'strahl', from: 1963, text: 'Turbofans: rund 35 % weniger Verbrauch und viel leiser.' },
 };
 
 export const TESTS = {
@@ -67,6 +80,9 @@ export const TESTS = {
   nacht: { name: 'Nachtflug', cond: 'nacht', days: 2, cockpit: 1, text: 'Cockpit und Beleuchtung im Dunkeln' },
   regen: { name: 'Regenflug', cond: 'regen', days: 2, cockpit: 1, text: 'Dichtigkeit, Sicht und nasser Bremsweg' },
   schnee: { name: 'Schneeflug', cond: 'schnee', days: 2, cockpit: 1, text: 'Vereisung und glatte Bahn' },
+  biege: { name: 'Flügelbiegetest', cond: 'halle', days: 5, extra: 1, text: 'Flügel und Rumpf bis über die Grenze belasten' },
+  kaelte: { name: 'Kältetest', cond: 'kalt', days: 4, extra: 1, text: 'Nach einer Frostnacht muss alles sofort laufen' },
+  evak: { name: 'Evakuierung', cond: 'halle', days: 2, extra: 1, text: 'Alle müssen in 90 Sekunden draußen sein' },
 };
 export const WEATHER = { klar: 'Klar', wolkig: 'Wolkig', regen: 'Regen', schnee: 'Schnee' };
 
@@ -79,6 +95,11 @@ export const FLAWS = {
   bremsen: { name: 'Bremsen werden zu heiß', test: 'abbruch', fix: 40 },
   blendung: { name: 'Instrumentenlicht blendet den Piloten', test: 'nacht', fix: 25 },
   undicht: { name: 'Wasser läuft in die Kabine', test: 'regen', fix: 35 },
+  risse: { name: 'Risse an den Fensterecken', test: 'biege', fix: 260, severe: 1 },
+  holm: { name: 'Flügelholm bricht zu früh', test: 'biege', fix: 190, severe: 1 },
+  hydraulik: { name: 'Hydrauliköl wird zäh', test: 'kaelte', fix: 90 },
+  gaenge: { name: 'Gedränge am hinteren Ausgang', test: 'evak', fix: 80 },
+  flamme: { name: 'Triebwerk geht im Steigflug aus', test: 'erstflug', fix: 150, severe: 1 },
   vereisung: { name: 'Vergaser vereist', test: 'schnee', fix: 50, severe: 1 },
 };
 
@@ -92,11 +113,15 @@ export const SEGMENTS = {
   schule: { name: 'Flugschule', perYear: 13, runway: [420, 950], qty: [1, 4] },
   privat: { name: 'Privatkunde', perYear: 21, runway: [380, 1050], qty: [1, 1] },
   airline: { name: 'Kleine Airline', perYear: 5.5, runway: [600, 1700], qty: [1, 3] },
+  regional: { name: 'Regionalairline', perYear: 3.6, runway: [1000, 2400], qty: [1, 4], from: 1952 },
+  business: { name: 'Firmenkunde', perYear: 7, runway: [1000, 2300], qty: [1, 2], from: 1957 },
   fracht: { name: 'Frachtflieger', perYear: 5, runway: [700, 1700], qty: [1, 2] },
 };
 export const NAMES = {
   schule: ['Flugschule Kranich', 'Fliegerclub Amsel', 'Flugschule Nordwind', 'Aeroclub Lindental', 'Akademie Himmelblau', 'Fliegerschule Habicht'],
   privat: ['Dr. Elsa Wagner', 'Fabrikant Holm', 'Familie Castell', 'Winzer Moreau', 'Architektin Sand', 'Landarzt Petri', 'Reeder Thomsen', 'Gräfin Almeda', 'Ingenieur Kosta'],
+  regional: ['Aero Regional', 'Nordmark Luftverkehr', 'Costa Linien', 'Ostmark Air', 'Mittelland Express', 'Weststrand Airways'],
+  business: ['Stahlwerke Holm', 'Bankhaus Castell', 'Reederei Thomsen', 'Filmstudio Almeda', 'Chemie Petri', 'Präsidialamt Valdez'],
   fracht: ['Güterflug Brandner', 'Eilfracht Nord', 'Luftcargo Silva', 'Postflug Meridian', 'Kontor Hansen'],
   airline: ['Inselflug Merle', 'Transalpin Linien', 'Küsten-Luftdienst', 'Aero Valdez', 'Nordstern Air', 'Talverbindung GmbH', 'Luftpost Ostmark'],
 };
@@ -115,6 +140,16 @@ export const PROFILES = {
   linie: { name: 'Kleines Linienflugzeug', text: 'Zweimotorig für kleine Airlines. Sitze, Fracht und Kosten entscheiden.', goal: { seats: 12, range: 900, runway: 1000, price: 110000 },
     d: { seats: 12, len: 13.2, dia: 1.75, nose: .5, tail: .5, span: 19, chord: 2.15, sweep: 0, wingPos: 'tief', wx: .36, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1000, cargo: 400, cockpit: 1, comfort: 1, door: 1 } },
 };
+Object.assign(PROFILES, {
+  regio: { name: 'Regional-Turboprop', req: ['turboprop', 'druckkabine'], text: 'Druckkabine, zwei Turboprops, 40 Sitze. Sparsam auf kurzen Strecken.', goal: { seats: 40, range: 1400, runway: 1300, price: 460000 },
+    d: { seats: 40, len: 23.5, dia: 2.7, nose: .5, tail: .6, span: 27, chord: 2.6, sweep: 0, wingPos: 'hoch', wx: .4, tailType: 'std', engCount: 2, engine: 't20', fuel: 3600, cargo: 700, cockpit: 1, comfort: 1, door: 1, press: true, retract: true, win: 'oval', pdoor: 'treppe', shield: 'geteilt' } },
+  business: { name: 'Business Jet', req: ['strahl'], text: 'Schnell, leise Kabine, hohe Reichweite. Firmen zahlen dafür gut.', goal: { seats: 8, range: 2400, runway: 1600, price: 300000 },
+    d: { seats: 8, len: 13.8, dia: 1.7, nose: .85, tail: .6, span: 13.6, chord: 2, sweep: 18, wingPos: 'tief', wx: .46, tailType: 'T', engCount: 2, engPos: 'heck', engine: 'j14', fuel: 4200, cargo: 120, cockpit: 1, comfort: 2, door: 0, press: true, retract: true, win: 'oval', pdoor: 'treppe', shield: 'geteilt' } },
+  regiojet: { name: 'Regionaljet', req: ['strahl'], text: 'Jet-Tempo für Regionalairlines. Braucht längere Landebahnen.', goal: { seats: 52, range: 1700, runway: 1800, price: 750000 },
+    d: { seats: 52, len: 26.5, dia: 2.8, nose: .6, tail: .6, span: 24.5, chord: 3.2, sweep: 16, wingPos: 'tief', wx: .46, tailType: 'T', engCount: 2, engPos: 'heck', engine: 'j40', fuel: 8600, cargo: 900, cockpit: 1, comfort: 1, door: 1, press: true, retract: true, win: 'oval', pdoor: 'treppe', shield: 'geteilt' } },
+});
+export const LIMITS_BIG = { seats: [2, 70, 1, ''], len: [6, 32, .1, 'm'], dia: [1, 3.3, .05, 'm'], span: [8, 36, .1, 'm'], chord: [1, 4.4, .05, 'm'], fuel: [50, 15000, 50, 'l'], cargo: [0, 4500, 20, 'kg'] };
+export const abreast = dia => dia >= 3.1 ? 5 : dia >= 2.55 ? 4 : dia >= 1.95 ? 3 : dia >= 1.1 ? 2 : 1;
 export const LIMITS = {
   seats: [2, 19, 1, ''], len: [6, 18, .1, 'm'], dia: [1, 2.4, .05, 'm'], nose: [0, 1, .05, ''], tail: [0, 1, .05, ''],
   span: [8, 27, .1, 'm'], chord: [1, 3, .05, 'm'], sweep: [0, 20, 1, '°'], wx: [.2, .55, .005, ''], fuel: [50, 2400, 10, 'l'], cargo: [0, 1600, 10, 'kg'],
@@ -164,15 +199,16 @@ export const DOORS = {
 /* ---------- Konkurrenz ---------- */
 // pow = Stärke je Kundengruppe, 1 entspricht einem guten Flugzeug von dir
 export const RIVALS = [
-  { id: 'kestrel', name: 'Kestrel Aircraft', short: 'Kestrel', land: 'Westinseln', color: '#8a2b2b', color2: '#e8d9a8', text: 'Platzhirsch bei Flugschulen. Solide und günstig.', pow: { schule: .62, privat: .5, airline: .2, fracht: .15 } },
-  { id: 'volanta', name: 'Volanta', short: 'Volanta', land: 'Südküste', color: '#2c6e63', color2: '#f2c14e', text: 'Elegante Reiseflugzeuge für Leute mit Geld.', pow: { schule: .25, privat: .62, airline: .3, fracht: .15 } },
-  { id: 'borealis', name: 'Borealis Werke', short: 'Borealis', land: 'Nordmark', color: '#3d4f7d', color2: '#c7d3de', text: 'Robuste Zweimotorige für Airlines und Fracht.', pow: { schule: .15, privat: .25, airline: .62, fracht: .55 } },
+  { id: 'kestrel', name: 'Kestrel Aircraft', short: 'Kestrel', land: 'Westinseln', color: '#8a2b2b', color2: '#e8d9a8', text: 'Platzhirsch bei Flugschulen. Solide und günstig.', pow: { schule: .62, privat: .5, airline: .2, fracht: .15, regional: .3, business: .3 } },
+  { id: 'volanta', name: 'Volanta', short: 'Volanta', land: 'Südküste', color: '#2c6e63', color2: '#f2c14e', text: 'Elegante Reiseflugzeuge für Leute mit Geld.', pow: { schule: .25, privat: .62, airline: .3, fracht: .15, regional: .2, business: .62 } },
+  { id: 'borealis', name: 'Borealis Werke', short: 'Borealis', land: 'Nordmark', color: '#3d4f7d', color2: '#c7d3de', text: 'Robuste Zweimotorige für Airlines und Fracht.', pow: { schule: .15, privat: .25, airline: .62, fracht: .55, regional: .62, business: .2 } },
 ];
 /* ---------- Werksausbau ---------- */
 export const BUILDINGS = {
   montage: { name: 'Zweite Montagelinie', cost: 260000, days: 120, upkeep: 2600, max: 2, text: 'Drei weitere Stationen. Lohnt sich ab etwa 30 Arbeitern.' },
   buero: { name: 'Konstruktionsbüro', cost: 110000, days: 75, upkeep: 1100, text: 'Ingenieure arbeiten 25 % schneller, Platz für 50.' },
   lager: { name: 'Materiallager', cost: 70000, days: 50, upkeep: 600, text: 'Material 7 % günstiger, Knappheit trifft dich nicht.' },
+  gross: { name: 'Großhalle', cost: 420000, days: 150, upkeep: 5200, text: 'Prototypenstand und Montagelinie für Flugzeuge über 18 m Länge oder 27 m Spannweite.' },
   kantine: { name: 'Werkskantine', cost: 60000, days: 45, upkeep: 900, text: 'Zufriedene Leute bauen 10 % schneller.' },
   pruef: { name: 'Prüfhalle', cost: 95000, days: 70, upkeep: 800, text: 'Bodentests finden viele Mängel schon vor dem Erstflug.' },
 };
