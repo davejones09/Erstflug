@@ -2,6 +2,7 @@
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
 import { buildHeli } from './heli.js';
+import { buildWing } from './nur.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
@@ -169,6 +170,7 @@ function paint(d, liv, primed, F) {
       if (d.seats >= 9) line(round(d.wx * L + d.chord * .25, -R * .12, .5, R * .82, .08), 2.5); // Notausstieg über dem Flügel
           }
     }
+    if (d.h2 && !primed && !small) { const a = F.cabEnd - .6, b = Math.min(L * .84, a + Math.max(2, L * .1)); for (let i = 0; i < 3; i++) fill([[a + i * .55, 9], [a + .3 + i * .55, 9], [a + .3 + i * .55, -9], [a + i * .55, -9]], '#7fc4e0', .36, 0); void b; }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
     if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
@@ -215,12 +217,12 @@ function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new 
 
 /* ---------- Flugzeug ---------- */
 // Bausteine für heli.js
-export const H = { get SN() { return SN; }, get SM() { return SM; }, curve, fuselage, loft, rod, mesh, wheel, surface, std };
+export const H = { get SN() { return SN; }, get SM() { return SM; }, get AF() { return AF; }, curve, fuselage, loft, rod, mesh, wheel, surface, std };
 export function buildPlane(d, liv = {}) {
-  if (d.heli) return buildHeli(d, liv);
+  if (d.heli) return buildHeli(d, liv); if (d.nur) return buildWing(d, liv);
   liv = { color: '#1f4e79', color2: '#e2582a', ...liv }; if (d.mil) { const b = (PAINTS[d.paint] || PAINTS.grau).base; liv = { ...liv, base: b, name: '', color: b, color2: d.paint === 'silber' ? liv.color2 : b }; }
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
+  const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp' || E.type === 'el', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
   const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group() };
 
   // Gerippe: Spanten und Stringer in der echten Rumpfform

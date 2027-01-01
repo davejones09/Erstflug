@@ -161,7 +161,7 @@ Object.assign(PROFILES, {
     d: { seats: 52, len: 26.5, dia: 2.8, nose: .6, tail: .6, span: 24.5, chord: 3.2, sweep: 16, wingPos: 'tief', wx: .46, tailType: 'T', engCount: 2, engPos: 'heck', engine: 'j40', fuel: 8600, cargo: 900, cockpit: 1, comfort: 1, door: 1, press: true, retract: true, win: 'oval', pdoor: 'treppe', shield: 'geteilt' } },
 });
 export const LIMITS_BIG = { seats: [2, 70, 1, ''], len: [6, 32, .1, 'm'], dia: [1, 3.3, .05, 'm'], span: [8, 36, .1, 'm'], chord: [1, 4.4, .05, 'm'], fuel: [50, 15000, 50, 'l'], cargo: [0, 4500, 20, 'kg'] };
-export const abreast = dia => dia >= 6.3 ? 10 : dia >= 5.8 ? 9 : dia >= 5.3 ? 8 : dia >= 4.9 ? 7 : dia >= 3.5 ? 6 : dia >= 3.1 ? 5 : dia >= 2.55 ? 4 : dia >= 1.95 ? 3 : dia >= 1.1 ? 2 : 1;
+export const abreast = dia => dia >= 9 ? 20 : dia >= 6.3 ? 10 : dia >= 5.8 ? 9 : dia >= 5.3 ? 8 : dia >= 4.9 ? 7 : dia >= 3.5 ? 6 : dia >= 3.1 ? 5 : dia >= 2.55 ? 4 : dia >= 1.95 ? 3 : dia >= 1.1 ? 2 : 1;
 export const LIMITS = {
   seats: [2, 19, 1, ''], len: [6, 18, .1, 'm'], dia: [1, 2.4, .05, 'm'], nose: [0, 1, .05, ''], tail: [0, 1, .05, ''],
   span: [8, 27, .1, 'm'], chord: [1, 3, .05, 'm'], sweep: [0, 20, 1, '°'], wx: [.2, .55, .005, ''], fuel: [50, 2400, 10, 'l'], cargo: [0, 1600, 10, 'kg'],
@@ -378,3 +378,32 @@ Object.assign(FLAWS, { schwingung: { name: 'Zelle schüttelt im Takt des Rotors'
 NEEDS.hover = ['Schwebeflug mindestens bis', 'm', 1];
 TENDERS.seenot = { name: 'Rettungshubschrauber der Küstenwache', prof: 'hmittel', heli: 1, from: 1957, qty: [4, 12], days: 800, need: { range: .85, hover: .8, seats: .8 }, text: 'Die Küstenwache will Schiffbrüchige direkt aus dem Wasser holen.' };
 LIMITS.blades = [2, 7, 1, ''];
+
+/* ---------- Zukunft ---------- */
+RESEARCH.akku = { branch: 'Antrieb und Technik', name: 'Elektroantrieb', effort: 9000, cost: 2600000, needs: 'funknav', from: 2012, text: 'Elektromotoren und Flugakkus mit 260 Wh je Kilo. Leise und billig im Betrieb, aber schwer.' };
+RESEARCH.akku2 = { branch: 'Antrieb und Technik', name: 'Feststoffakku', effort: 15000, cost: 6500000, needs: 'akku', from: 2027, text: 'Akkus mit 440 Wh je Kilo: Alle Elektroflugzeuge fliegen rund 70 % weiter.' };
+RESEARCH.lufttaxi = { branch: 'Aerodynamik', name: 'Lufttaxis', effort: 9000, cost: 3200000, needs: ['akku', 'rotor'], from: 2019, text: 'Acht kleine Rotoren und ein Flügel. Startet senkrecht mitten in der Stadt.' };
+RESEARCH.wasserstoff = { branch: 'Antrieb und Technik', name: 'Wasserstoff', effort: 24000, cost: 12000000, needs: ['mantel', 'akku'], from: 2022, text: 'Turbinen mit flüssigem Wasserstoff. Der Treibstoff ist leicht, braucht aber riesige Tanks im Rumpf.' };
+RESEARCH.nurfluegel = { branch: 'Aerodynamik', name: 'Nurflügler', effort: 30000, cost: 16000000, needs: ['verbund', 'grossraum'], from: 2026, text: 'Rumpf und Flügel verschmelzen: gut ein Fünftel weniger Verbrauch.' };
+Object.assign(ENGINES, {
+  e110: { name: 'Volta E110', type: 'el', kw: 115, mass: 42, price: 6200, sfc: 0, noise: 58, prop: 1.9, needs: 'akku', text: 'Elektromotor für kleine Flugzeuge, flüsterleise' },
+  e700: { name: 'Volta E700', type: 'el', kw: 720, mass: 165, price: 42000, sfc: 0, noise: 66, prop: 2.7, needs: 'akku', text: 'Elektromotor für Zubringer und Lufttaxis' },
+  e1900: { name: 'Volta E1900', type: 'el', kw: 1900, mass: 410, price: 84000, sfc: 0, noise: 72, prop: 3.7, needs: 'akku', text: 'Elektromotor für Regionalflugzeuge' },
+});
+const CFK = { rumpf: 'cfk', fluegel: 'cfk', leitwerk: 'cfk' };
+Object.assign(ROTORS, { multi: { name: 'Lufttaxi', needs: 'lufttaxi', text: 'Acht Rotoren zum Schweben, im Reiseflug trägt der Flügel. Braucht Elektromotoren.' } });
+Object.assign(PROFILES, {
+  eschule: { zk: 1, name: 'Elektro-Schulflugzeug', req: ['akku', 'ganzmetall'], text: 'Leise Platzrunden ohne Sprit. Reicht für eine Flugstunde, und mehr braucht eine Flugschule selten.', goal: { seats: 2, range: 220, runway: 600, price: 32000 },
+    d: { seats: 2, len: 7.6, dia: 1.1, nose: .6, tail: .5, span: 11.6, chord: 1.35, sweep: 0, wingPos: 'tief', wx: .33, tailType: 'std', engCount: 1, engine: 'e110', fuel: 210, cargo: 10, cockpit: 2, comfort: 0, door: 0, win: 'panorama' } },
+  eregio: { zk: 1, name: 'Elektro-Zubringer', req: ['akku', 'druckkabine'], text: 'Zwei Elektromotoren, 36 Sitze, kurze Strecken. Fast lautlos und sehr billig im Betrieb.', goal: { seats: 36, range: 350, runway: 1400, price: 620000 },
+    d: { seats: 36, len: 22.5, dia: 2.6, nose: .6, tail: .6, span: 27, chord: 2.7, sweep: 0, wingPos: 'hoch', wx: .4, tailType: 'std', engCount: 2, engine: 'e1900', fuel: 4200, cargo: 200, cockpit: 2, comfort: 1, door: 1, press: true, retract: true, winglets: true, win: 'dimm', pdoor: 'treppe', shield: 'rund' } },
+  taxi: { zk: 1, heli: 1, name: 'Lufttaxi', req: ['lufttaxi', 'verbund'], text: 'Vier Plätze, acht Rotoren, vom Hochhausdach zum Flughafen. Hier zählt vor allem, wie leise es ist.', goal: { seats: 4, range: 90, hover: 1000, price: 420000 },
+    d: { heli: 'multi', seats: 4, len: 7.4, dia: 1.6, nose: .7, tail: .5, span: 11, chord: .3, blades: 5, sweep: 0, wingPos: 'hoch', wx: .4, tailType: 'std', engCount: 1, engine: 'e700', fuel: 520, cargo: 20, cockpit: 2, comfort: 1, door: 0, skids: false, mats: CFK } },
+  h2jet: { zk: 1, name: 'Wasserstoffjet', req: ['wasserstoff', 'verkehr', 'verbund'], text: 'Kurzstreckenjet mit Tank hinter der Kabine. Aus den Triebwerken kommt nur Wasserdampf.', goal: { seats: 120, range: 2200, runway: 2300, price: 3100000 },
+    d: { len: 42, dia: 3.9, nose: .6, tail: .5, span: 35.5, chord: 3.8, sweep: 25, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 2, engPos: 'fluegel', engine: 'f95', h2: true, fuel: 46000, cargo: 1500, cockpit: 2, comfort: 1, door: 4, press: true, retract: true, winglets: true, win: 'dimm', pdoor: 'plug', shield: 'maske', doorPos: 'vorn', cab: { f: 0, b: 2, y: 18, py: .81, wc: 3, gal: 2 }, seats: 0, mats: CFK } },
+  nurfluegel: { zk: 1, name: 'Nurflügler', req: ['nurfluegel'], text: 'Keine Röhre mehr: Die Passagiere sitzen im Flügel. Extrem sparsam, aber mitten drin gibt es keine Fenster.', goal: { seats: 380, range: 12000, runway: 3000, price: 22000000 },
+    d: { nur: true, len: 42, dia: 12, nose: .5, tail: .5, span: 65, chord: 8.2, sweep: 32, wingPos: 'mitte', wx: .42, tailType: 'std', engCount: 3, engPos: 'heck', engine: 'f320', fuel: 108000, cargo: 12000, cockpit: 2, comfort: 1, door: 4, press: true, retract: true, win: 'dimm', pdoor: 'plug', shield: 'maske', doorPos: 'vorn', cab: { f: 1, b: 3, y: 15, py: .84, wc: 10, gal: 6 }, seats: 0, mats: CFK } },
+});
+SEGMENTS.taxi = { name: 'Stadtflug-Betreiber', plural: 'Stadtflug-Betreiber', perYear: 8, runway: [60, 400], qty: [2, 9], from: 2022, heli: 1 };
+NAMES.taxi = ['Dachlinie Brückstadt', 'Skyhop Valdez', 'Metroflug Ostmark', 'Libellenflug', 'Perlen Shuttle'];
+for (const r of RIVALS) r.pow.taxi = { volanta: .5, aerion: .35 }[r.id] ?? .2;
