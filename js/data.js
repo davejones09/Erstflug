@@ -1,0 +1,112 @@
+// Spieldaten. Alle Zahlen fürs Balancing stehen hier.
+export const START_YEAR = 1950;
+export const DAYS_PER_SEC = 365 / 1800; // 1 Spieljahr = 30 Minuten bei 1x
+
+export const LOCATIONS = {
+  nord: { name: 'Halvik', land: 'Nordmark', wage: 1.12, grant: 60000, text: 'Schnee vor der Tür, hohe Löhne, kräftige Starthilfe.',
+    rain: [.15,.15,.2,.25,.25,.25,.3,.3,.35,.35,.25,.15], snow: [.6,.6,.45,.15,0,0,0,0,0,.1,.4,.6], dist: { frost: 420, kap: 780 } },
+  mitte: { name: 'Brückstadt', land: 'Mittelland', wage: 1, grant: 30000, text: 'Ausgewogen. Im Winter fällt ab und zu Schnee.',
+    rain: [.25,.25,.3,.35,.3,.3,.25,.25,.25,.3,.35,.3], snow: [.25,.25,.08,0,0,0,0,0,0,0,.05,.2], dist: { frost: 1150, kap: 620 } },
+  sued: { name: 'Porto Sero', land: 'Südküste', wage: .84, grant: 0, text: 'Günstige Löhne und viel Sonne. Für Schnee musst du weit weg.',
+    rain: [.2,.2,.15,.1,.08,.03,.02,.03,.1,.18,.2,.22], snow: Array(12).fill(0), dist: { frost: 2300, kap: 1400 } },
+};
+export const SITES = {
+  frost: { name: 'Frosthamn', what: 'Schnee', rain: Array(12).fill(.02), snow: Array(12).fill(.82) },
+  kap: { name: 'Kap Nebel', what: 'Regen', rain: Array(12).fill(.78), snow: Array(12).fill(.02) },
+};
+
+export const DIFF = {
+  leicht: { name: 'Gemütlich', cash: 420000, demand: 1.25, value: 1.08 },
+  normal: { name: 'Normal', cash: 300000, demand: 1, value: 1 },
+  schwer: { name: 'Pionier', cash: 220000, demand: .8, value: .95 },
+};
+
+export const MATERIALS = {
+  holz: { name: 'Holz und Stoff', mass: .86, cost: .55, life: .5, time: .85, maxMtow: 2600, smooth: 1.06, text: 'Billig und leicht, hält aber nicht lange. Nur für Kleine.' },
+  stahl: { name: 'Stahlrohr', mass: 1.17, cost: .72, life: .85, time: 1, maxMtow: 9000, smooth: 1.1, text: 'Sehr fest und günstig, aber schwer.' },
+  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 20000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
+};
+export const MAT_GROUPS = { rumpf: 'Rumpf', fluegel: 'Flügel', leitwerk: 'Leitwerk' };
+
+export const ENGINES = {
+  k4: { name: 'Falk K4', kw: 88, mass: 112, price: 3400, sfc: .31, rel: .9, noise: 68, prop: 1.9, text: 'Vierzylinder, sparsam' },
+  k6: { name: 'Falk K6', kw: 170, mass: 205, price: 7200, sfc: .305, rel: .92, noise: 74, prop: 2.15, text: 'Sechszylinder, kräftig' },
+  r9: { name: 'Orion R9', kw: 445, mass: 430, price: 19500, sfc: .30, rel: .88, noise: 83, prop: 2.8, text: 'Neunzylinder-Sternmotor, schwer' },
+};
+export const COCKPIT = [
+  { name: 'Einfach', mass: 15, cost: 500, text: 'Nur Sichtflug am Tag' },
+  { name: 'Instrumente', mass: 38, cost: 1900, text: 'Nötig für Nacht, Regen und Schnee' },
+  { name: 'Funknavigation', mass: 62, cost: 5200, needs: 'funknav', text: 'Airlines zahlen dafür mehr' },
+];
+export const COMFORT = ['Spartanisch', 'Standard', 'Komfort'];
+export const CARGODOOR = ['Klappe', 'Ladetür', 'Großes Tor'];
+
+export const RESEARCH = {
+  ganzmetall: { branch: 'Materialien', name: 'Ganzmetallbau', effort: 420, cost: 22000, text: 'Schaltet Aluminium frei.' },
+  korrosion: { branch: 'Materialien', name: 'Korrosionsschutz', effort: 380, cost: 18000, needs: 'ganzmetall', text: 'Alle Flugzeuge halten 20 % länger.' },
+  lehrenbau: { branch: 'Materialien', name: 'Lehrenbau', effort: 450, cost: 24000, text: 'Montage braucht 15 % weniger Arbeit.' },
+  klappen: { branch: 'Aerodynamik', name: 'Spaltklappen', effort: 360, cost: 16000, text: 'Mehr Auftrieb, deutlich kürzere Landebahn.' },
+  laminar: { branch: 'Aerodynamik', name: 'Glatte Profile', effort: 520, cost: 28000, text: '8 % weniger Luftwiderstand.' },
+  winglets: { branch: 'Aerodynamik', name: 'Flügelendscheiben', effort: 480, cost: 26000, needs: 'laminar', text: 'Schaltet Winglets frei: mehr Reichweite.' },
+  fahrwerk: { branch: 'Antrieb und Technik', name: 'Einziehfahrwerk', effort: 400, cost: 20000, text: 'Schneller, aber schwerer und teurer.' },
+  lader: { branch: 'Antrieb und Technik', name: 'Kompressorlader', effort: 500, cost: 30000, text: 'Zugekaufte Motoren leisten 10 % mehr.' },
+  funknav: { branch: 'Antrieb und Technik', name: 'Funknavigation', effort: 440, cost: 25000, text: 'Schaltet das beste Cockpit frei.' },
+};
+
+export const TESTS = {
+  erstflug: { name: 'Erstflug', cond: 'klar', days: 2, text: 'Grundverhalten bei gutem Wetter' },
+  stall: { name: 'Strömungsabriss', cond: 'trocken', days: 2, text: 'Flügel und Schwerpunkt im Langsamflug' },
+  abbruch: { name: 'Startabbruch', cond: 'trocken', days: 1, text: 'Bremsen, Fahrwerk und Landebahnlänge' },
+  nacht: { name: 'Nachtflug', cond: 'nacht', days: 2, cockpit: 1, text: 'Cockpit und Beleuchtung im Dunkeln' },
+  regen: { name: 'Regenflug', cond: 'regen', days: 2, cockpit: 1, text: 'Dichtigkeit, Sicht und nasser Bremsweg' },
+  schnee: { name: 'Schneeflug', cond: 'schnee', days: 2, cockpit: 1, text: 'Vereisung und glatte Bahn' },
+};
+export const WEATHER = { klar: 'Klar', wolkig: 'Wolkig', regen: 'Regen', schnee: 'Schnee' };
+
+export const FLAWS = {
+  kuehlung: { name: 'Motor überhitzt im Steigflug', test: 'erstflug', fix: 45 },
+  flattern: { name: 'Leitwerk flattert bei hohem Tempo', test: 'erstflug', fix: 65, severe: 1 },
+  struktur: { name: 'Tragende Teile verformen sich', test: 'erstflug', fix: 120, severe: 1 },
+  trudeln: { name: 'Kippt beim Langsamflug zur Seite', test: 'stall', fix: 60 },
+  schwerpunkt: { name: 'Schwerpunkt macht das Flugzeug unruhig', test: 'stall', fix: 80, severe: 1 },
+  bremsen: { name: 'Bremsen werden zu heiß', test: 'abbruch', fix: 40 },
+  blendung: { name: 'Instrumentenlicht blendet den Piloten', test: 'nacht', fix: 25 },
+  undicht: { name: 'Wasser läuft in die Kabine', test: 'regen', fix: 35 },
+  vereisung: { name: 'Vergaser vereist', test: 'schnee', fix: 50, severe: 1 },
+};
+
+export const PILOTS = [
+  { name: 'Jonte Brandt', skill: 1, wage: 900, text: 'Jung, mutig, wenig Erfahrung' },
+  { name: 'Mara Lindqvist', skill: 2, wage: 1700, text: 'Ehemalige Postfliegerin, sehr aufmerksam' },
+  { name: 'Viktor Sandoval', skill: 3, wage: 3200, text: 'Legende mit 9.000 Flugstunden' },
+];
+
+export const SEGMENTS = {
+  schule: { name: 'Flugschule', perYear: 13, runway: [420, 950], qty: [1, 4] },
+  privat: { name: 'Privatkunde', perYear: 21, runway: [380, 1050], qty: [1, 1] },
+  airline: { name: 'Kleine Airline', perYear: 5.5, runway: [600, 1700], qty: [1, 3] },
+};
+export const NAMES = {
+  schule: ['Flugschule Kranich', 'Fliegerclub Amsel', 'Flugschule Nordwind', 'Aeroclub Lindental', 'Akademie Himmelblau', 'Fliegerschule Habicht'],
+  privat: ['Dr. Elsa Wagner', 'Fabrikant Holm', 'Familie Castell', 'Winzer Moreau', 'Architektin Sand', 'Landarzt Petri', 'Reeder Thomsen', 'Gräfin Almeda', 'Ingenieur Kosta'],
+  airline: ['Inselflug Merle', 'Transalpin Linien', 'Küsten-Luftdienst', 'Aero Valdez', 'Nordstern Air', 'Talverbindung GmbH', 'Luftpost Ostmark'],
+};
+
+export const TEMPO = [
+  { name: 'Sorgfältig', speed: .78, q: .97 },
+  { name: 'Normal', speed: 1, q: .9 },
+  { name: 'Eilig', speed: 1.28, q: .76 },
+];
+
+export const PROFILES = {
+  schule: { name: 'Schulflugzeug', text: 'Zweisitzer für Flugschulen. Billig, gutmütig, kommt mit Gras aus.', goal: { seats: 2, range: 550, runway: 550, price: 20000 },
+    d: { seats: 2, len: 7.2, dia: 1.1, nose: .3, tail: .5, span: 10.4, chord: 1.5, sweep: 0, wingPos: 'hoch', wx: .33, tailType: 'std', engCount: 1, engine: 'k4', fuel: 95, cargo: 20, cockpit: 1, comfort: 0, door: 0 } },
+  reise: { name: 'Reiseflugzeug', text: 'Viersitzer für Privatkunden. Tempo, Reichweite und Komfort zählen.', goal: { seats: 4, range: 950, runway: 750, price: 28000 },
+    d: { seats: 4, len: 8.4, dia: 1.25, nose: .45, tail: .5, span: 11, chord: 1.55, sweep: 0, wingPos: 'tief', wx: .33, tailType: 'std', engCount: 1, engine: 'k6', fuel: 250, cargo: 40, cockpit: 1, comfort: 1, door: 0 } },
+  linie: { name: 'Kleines Linienflugzeug', text: 'Zweimotorig für kleine Airlines. Sitze, Fracht und Kosten entscheiden.', goal: { seats: 12, range: 900, runway: 1000, price: 110000 },
+    d: { seats: 12, len: 13.2, dia: 1.75, nose: .5, tail: .5, span: 19, chord: 2.15, sweep: 0, wingPos: 'tief', wx: .36, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1000, cargo: 400, cockpit: 1, comfort: 1, door: 1 } },
+};
+export const LIMITS = {
+  seats: [2, 19, 1, ''], len: [6, 18, .1, 'm'], dia: [1, 2.4, .05, 'm'], nose: [0, 1, .05, ''], tail: [0, 1, .05, ''],
+  span: [8, 27, .1, 'm'], chord: [1, 3, .05, 'm'], sweep: [0, 20, 1, '°'], wx: [.2, .55, .005, ''], fuel: [50, 2400, 10, 'l'], cargo: [0, 1600, 10, 'kg'],
+};
