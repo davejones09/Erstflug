@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { buildPlane } from './plane.js';
+import { base } from './sim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), L = THREE.MathUtils.lerp, C = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
 const RZ = -150, LINE = [-26, 0, 26], PROTO = V(-78, 0, 0);
@@ -123,11 +124,14 @@ export class World {
   /* ---------- Werk füllen ---------- */
   sync(S, liv) {
     const want = new Map(), put = (k, m, p, x, z, ry, grp) => want.set(k, { m, p, x, z, ry, grp });
-    S.line.forEach((u, i) => u && put('u' + u.n, model(S, u.mid), u.p, LINE[i], 0, 0, this.line));
-    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) put('p' + m.id, m, m.p * .999, PROTO.x, 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, -78 + (m.id % 2) * 4, 33, -.5, this.stand); });
+    // Umbau: erst altes Flugzeug, dann grundiert, dann neu lackiert
+    const conv = (k, m, p, x, z, ry, grp) => p < .3 ? put(k + 'a', { id: m.id, d: base(S, m.ref).d, old: oldLiv(S, m.ref) }, 1, x, z, ry, grp) : p < .78 ? put(k + 'b', m, .82, x, z, ry, grp) : put(k + 'c', m, 1, x, z, ry, grp);
+    S.line.forEach((u, i) => { if (!u) return; const m = model(S, u.mid); (m.kit ? conv : put)('u' + u.n, m, u.p, LINE[i], 0, 0, this.line); });
+    S.models.forEach(m => { if (m.phase === 'proto' && m.paid) (m.kit ? conv : put)('p' + m.id, m, m.p * .999, PROTO.x, 0, 0, this.stand); else if (m.phase === 'test' && m.at === 'home' && !(m.job && m.job.phase === 'ferry') || m.phase === 'cert') put('p' + m.id, m, 1, -78 + (m.id % 2) * 4, 33, -.5, this.stand); });
     let i = 0; for (const m of S.models) for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
+    S.frames.slice(0, 5 - i).forEach((f, j) => put('f' + f.id, { id: f.id, d: base(S, f.ref).d, old: oldLiv(S, f.ref) }, 1, 44 - j * 24, 31, -.6, this.park));
     for (const [k, o] of this.pool) if (!want.has(k) || want.get(k).grp !== o.grp) { o.grp.remove(o.g); o.g.userData.dispose(); this.pool.delete(k); }
-    for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...liv, reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1 }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
+    for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...(w.m.old || liv), reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1 }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
       o.tx = w.x + w.m.d.len * .1; o.g.position.z = w.z; o.g.rotation.y = w.ry; const q = Math.floor(w.p * 60); if (q !== o.st) { o.st = q; o.g.userData.stage(w.p >= 1 ? 1 : w.p); } }
   }
 
@@ -190,4 +194,5 @@ export class World {
     this.r.render(this.scene, this.cam);
   }
 }
+export function oldLiv(S, ref) { if (ref[0] === 'm') return { color: S.color, color2: S.color2 }; return base(S, ref).mil ? { base: '#6d7350', color: '#4f5639', color2: '#d9cf9c' } : ref === 't:m7' ? { base: '#c4ccce', color: '#7a2f2a', color2: '#33474f' } : { base: '#dccfa8', color: '#56705a', color2: '#7d4a2c' }; }
 const model = (S, id) => S.models.find(m => m.id === id);

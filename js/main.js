@@ -1,7 +1,7 @@
 // Oberfläche und Spielablauf.
 import * as D from './data.js';
 import * as G from './sim.js';
-import { World } from './world.js';
+import { World, oldLiv } from './world.js';
 
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n0 = v => G.fx(Math.round(v)), kr = v => n0(v) + ' Kr', pc = v => Math.round(v * 100) + ' %';
@@ -11,7 +11,7 @@ const COLORS = [['#1f4e79', '#e2582a'], ['#a4281f', '#e9c46a'], ['#2f6b4a', '#f0
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch { /* egal */ } } };
 const opt = Object.assign({ low: false, sound: true }, JSON.parse(store.get(OPT) || '{}'));
 
-let S = null, tab = 'werk', speed = 0, back = 1, skip = 0, acc = 0, draft = null, sub = 'rumpf', modalQ = [], modalOpen = false, lastHtml = '', down = false, bids = {}, draftStats = null;
+let S = null, tab = 'werk', speed = 0, back = 1, skip = 0, acc = 0, draft = null, sub = 'rumpf', modalQ = [], modalOpen = false, lastHtml = '', down = false, bids = {}, draftStats = null, um = null;
 const world = new World($('#c'), opt.low);
 const liv = () => ({ color: S.color, color2: S.color2, name: S.name });
 
@@ -26,7 +26,7 @@ let au = null; world.snd = (on, f) => {
 /* ---------- Speichern ---------- */
 function save() { if (S && !S.over) { S.draft = draft; store.set(KEY, JSON.stringify(S)); } }
 function boot(state) {
-  S = state; draft = S.draft || null; speed = 0; skip = 0; bids = {}; modalQ = []; closeModal(true); world.sign(S.name); for (const o of world.pool.values()) { o.grp.remove(o.g); o.g.userData.dispose(); } world.pool.clear();
+  S = G.migrate(state); um = null; draft = S.draft || null; speed = 0; skip = 0; bids = {}; modalQ = []; closeModal(true); world.sign(S.name); for (const o of world.pool.values()) { o.grp.remove(o.g); o.g.userData.dispose(); } world.pool.clear();
   ['#top', '#nav', '#panel'].forEach(q => $(q).hidden = false); open('werk'); world.setWeather(G.weather(S)); world.sync(S, liv()); setSpeed(1); save();
 }
 
@@ -59,7 +59,7 @@ function nextModal() {
 }
 function flight(e) {
   const m = G.model(S, e.mid), T = D.TESTS[e.test]; ['#top', '#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#toasts').innerHTML = '';
-  $('#film').innerHTML = `<div class="t"><h2>${T.name}: ${esc(m.name)}</h2><button class="b" data-a="skipfilm">Überspringen</button></div><div class="u"><span>${esc(G.siteName(S, e.site))}, ${e.cond === 'nacht' ? 'Nacht' : D.WEATHER[e.cond]}. Pilot: ${esc(D.PILOTS[S.pilot].name)}</span><b id="hud"></b></div>`; $('#film').hidden = false;
+  $('#film').innerHTML = `<div class="t"><h2>${G.testName(m, e.test)}: ${esc(m.name)}</h2><button class="b" data-a="skipfilm">Überspringen</button></div><div class="u"><span>${esc(G.siteName(S, e.site))}, ${e.cond === 'nacht' ? 'Nacht' : D.WEATHER[e.cond]}. Pilot: ${esc(D.PILOTS[S.pilot].name)}</span><b id="hud"></b></div>`; $('#film').hidden = false;
   world.startFlight(m, liv(), e.test, e.cond, e.result, () => {
     $('#film').hidden = true; ['#top', '#nav', '#panel'].forEach(q => $(q).hidden = false); open('projekte'); world.setWeather(G.weather(S)); world.sync(S, liv());
     const h = { ok: 'Bestanden', flaw: 'Mangel gefunden', crash: 'Notlandung', grounded: 'Kein Abheben' }[e.result];
@@ -78,8 +78,8 @@ function broke() {
 
 /* ---------- Kopfzeile, Navigation ---------- */
 const I = { pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>', skip: '<svg viewBox="0 0 24 20"><path d="M2 3l8 7-8 7zM11 3l8 7-8 7zM20 3h2.5v14H20z"/></svg>',
-  werk: '<path d="M3 20V9l6 4V9l6 4V5h6v15z"/>', entwurf: '<path d="M4 20l3-9 9-8 4 4-8 9zM7 11l5 5"/>', projekte: '<path d="M2 13l20-7-5 7 1 5-5-3-5 4-1-5z"/>', markt: '<path d="M4 8h16l-1.5 12h-13zM8 8a4 4 0 018 0"/>', forschung: '<path d="M9 3h6M10 3v6L4.5 19a1.3 1.3 0 001 2h13a1.3 1.3 0 001-2L14 9V3M7.5 15h9"/>', firma: '<path d="M4 21V4h10v17M14 9h6v12M7 8h4M7 12h4M7 16h4M2 21h20"/>' };
-const TABS = { werk: 'Werk', entwurf: 'Entwurf', projekte: 'Projekte', markt: 'Markt', forschung: 'Forschung', firma: 'Firma' };
+  werk: '<path d="M3 20V9l6 4V9l6 4V5h6v15z"/>', entwurf: '<path d="M4 20l3-9 9-8 4 4-8 9zM7 11l5 5"/>', projekte: '<path d="M2 13l20-7-5 7 1 5-5-3-5 4-1-5z"/>', markt: '<path d="M4 8h16l-1.5 12h-13zM8 8a4 4 0 018 0"/>', umbau: '<path d="M14.5 6.5a4 4 0 00-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 005-5.3l-2.6 2.6-2.5-.5-.5-2.5z"/>', forschung: '<path d="M9 3h6M10 3v6L4.5 19a1.3 1.3 0 001 2h13a1.3 1.3 0 001-2L14 9V3M7.5 15h9"/>', firma: '<path d="M4 21V4h10v17M14 9h6v12M7 8h4M7 12h4M7 16h4M2 21h20"/>' };
+const TABS = { werk: 'Werk', entwurf: 'Entwurf', umbau: 'Umbau', projekte: 'Projekte', markt: 'Markt', forschung: 'Forschung', firma: 'Firma' };
 function top() {
   if (!S || down) return; const w = G.weather(S), h = `<div class="num co">${esc(S.name)}</div><div class="k"><small>Kasse</small><b class="${S.cash < 0 ? 'neg' : ''}">${kr(S.cash)}</b></div><div class="k"><small>${D.WEATHER[w]}</small><b>${dstr(S.day)}</b></div><div class="k"><small>Ruf</small><b>${Math.round(S.rep)}</b></div>
   <div class="time"><button data-a="speed:0" aria-pressed="${!speed && !skip}" aria-label="Pause">${I.pause}</button>${[1, 3, 10].map(v => `<button data-a="speed:${v}" aria-pressed="${speed === v && !skip}">${v}×</button>`).join('')}<button data-a="skip" aria-pressed="${!!skip}" aria-label="Bis zum nächsten Ereignis vorspulen" title="Bis zum nächsten Ereignis">${I.skip}</button></div>`;
@@ -87,7 +87,7 @@ function top() {
   const badge = { markt: S.inquiries.length, projekte: S.models.filter(m => m.phase === 'test' && !m.job && !m.fix).length };
   const nv = Object.entries(TABS).map(([k, t]) => `<button data-a="tab:${k}" aria-current="${tab === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${t}${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join(''); if (top.n !== nv) { top.n = nv; $('#nav').innerHTML = nv; }
 }
-function open(t) { const was = tab; tab = t; if (t === 'entwurf') { if (S.guide < 1) S.guide = 1; if (draft) { refreshDraft(); world.goto('design'); } else world.goto('werk'); } else world.goto(t === 'projekte' ? 'proto' : 'werk', world.mode === 'design'); world.sync(S, liv()); lastHtml = ''; top(); render(true); if (was !== t) $('#panel').scrollTop = 0; guide(); }
+function open(t) { const was = tab; tab = t; if (S.guide < 1 && t === (S.path === 'umruester' ? 'umbau' : 'entwurf')) S.guide = 1; if (t === 'entwurf') { if (draft) { refreshDraft(); world.goto('design'); } else world.goto('werk'); } else if (t === 'umbau' && um) { showUm(); world.goto('design'); } else world.goto(t === 'projekte' ? 'proto' : 'werk', world.mode === 'design'); world.sync(S, liv()); lastHtml = ''; top(); render(true); if (was !== t) $('#panel').scrollTop = 0; guide(); }
 function render(force) {
   if (!S || $('#panel').hidden) return; if (!force && (down || (document.activeElement?.closest?.('#panel') && /INPUT|SELECT/.test(document.activeElement.tagName)))) return; if (tab === 'entwurf' && draft && !force) return;
   const h = P[tab](); if (h === lastHtml) return; lastHtml = h; const p = $('#panel'), y = p.scrollTop, a = document.activeElement?.dataset?.a; p.innerHTML = h; p.scrollTop = y; if (a) p.querySelector(`[data-a="${CSS.escape(a)}"]`)?.focus({ preventScroll: true });
@@ -104,7 +104,17 @@ const GUIDE = [
   ['Serie läuft', 'Im Werk wandert die Bestellung über drei Stationen. Mit der letzten Station ist ausgeliefert.', 'tab:werk', 'Zum Werk'],
   ['Jetzt bist du dran', 'Wie wäre es mit einem Linienflugzeug für kleine Airlines? Freie Frachtkapazität bringt dabei extra Geld.', 'endguide', 'Anleitung schließen'],
 ];
-function guide() { const g = $('#guide'); if (!S || S.guide > 7 || world.flight || $('#panel').hidden) { g.hidden = true; return; } const q = GUIDE[S.guide], h = `<h3>${q[0]}</h3><p>${q[1]}</p>${q[2] === 'tab:' + tab ? '' : `<div><button class="b s" data-a="${q[2]}">${q[3]}</button></div>`}`; g.hidden = false; if (guide.h !== h) { guide.h = h; g.innerHTML = h; } }
+const GUIDE_U = {
+  0: ['Dein erster Umbau', 'Im Hof stehen zwei ausgemusterte Atlas C-9. Öffne „Umbau“ und entwickle einen Umbausatz dafür.', 'tab:umbau', 'Zum Umbau'],
+  1: ['Dein erster Umbau', 'Such dir einen Umbausatz aus. „Militär zu Zivil“ macht aus der C-9 ein Linienflugzeug.', 'tab:umbau', 'Zum Umbau'],
+  2: ['Umbausatz entsteht', 'Deine Ingenieure zeichnen die Pläne, danach wird das erste Flugzeug in der linken Halle umgebaut. Spul ruhig vor.', 'skip', 'Vorspulen'],
+  3: ['Zeit für den Erprobungsflug', 'Unter „Projekte“ wartet dein Umbau auf Testpilot und Wetter.', 'tab:projekte', 'Zu den Projekten'],
+  4: ['Ergänzungszulassung', 'Ein Umbau braucht nur drei Testflüge statt sechs. Zwei fehlen noch.', 'tab:projekte', 'Zu den Projekten'],
+  5: ['Aufträge', 'Kunden bringen dir ihr Flugzeug zum Umbau oder kaufen ein fertig umgebautes. Schau in den Markt.', 'tab:markt', 'Zum Markt'],
+  6: ['Nachschub', 'Für Flugzeuge, die du selbst verkaufst, brauchst du Gebrauchte. Die findest du unter „Umbau“.', 'tab:umbau', 'Zum Gebrauchtmarkt'],
+  7: ['Jetzt bist du dran', 'Entwickle weitere Umbausätze oder wag dich im Entwurf an dein erstes eigenes Flugzeug.', 'endguide', 'Anleitung schließen'],
+};
+function guide() { const g = $('#guide'); if (!S || S.guide > 7 || world.flight || $('#panel').hidden) { g.hidden = true; return; } const q = (S.path === 'umruester' && GUIDE_U[S.guide]) || GUIDE[S.guide], h = `<h3>${q[0]}</h3><p>${q[1]}</p>${q[2] === 'tab:' + tab ? '' : `<div><button class="b s" data-a="${q[2]}">${q[3]}</button></div>`}`; g.hidden = false; if (guide.h !== h) { guide.h = h; g.innerHTML = h; } }
 
 /* ---------- Bausteine ---------- */
 const bar = (p, c = '') => `<div class="bar ${c}"><i style="width:${Math.round(G.clamp(p, 0, 1) * 100)}%"></i></div>`;
@@ -115,20 +125,20 @@ const val = (k, u = D.LIMITS[k][3]) => k === 'nose' ? (draft.nose < .35 ? 'stump
 /* ---------- Bereiche ---------- */
 const P = {
   werk() {
-    const proto = S.models.find(m => m.phase === 'proto'), st = ['Rumpf', 'Flügel und Leitwerk', 'Motor und Lack'];
-    const open = S.orders.map(o => { const m = G.model(S, o.mid), late = S.day > o.due; return `<tr><td><b>${esc(o.cust)}</b><br><span class="sm">${o.done} von ${o.qty} × ${esc(m.name)}</span></td><td class="${late ? 'bad' : ''}">bis ${dstr(o.due)}<br><span class="sm">${kr(o.price)} je Stück</span></td></tr>`; }).join('');
+    const proto = S.models.find(m => m.phase === 'proto'), st = ['Rumpf', 'Flügel und Leitwerk', 'Motor und Lack'], sk = ['Zerlegen', 'Umbauen', 'Prüfen und Lack'];
+    const open = S.orders.map(o => { const m = G.model(S, o.mid), late = S.day > o.due; return `<tr><td><b>${esc(o.cust)}</b><br><span class="sm">${o.done} von ${o.qty} × ${o.job ? 'Umbau zu ' : ''}${esc(m.name)}</span></td><td class="${late ? 'bad' : ''}">bis ${dstr(o.due)}<br><span class="sm">${kr(o.price)} je Stück</span></td></tr>`; }).join('');
     const ser = S.models.filter(m => m.phase === 'serie' && !m.retired);
-    return `<h2>Werk</h2><div class="sta">${S.line.map((u, i) => u ? `<div><b>${esc(G.model(S, u.mid).name)}</b><span class="sm">${st[i]}</span>${bar(u.p * 3 - i, 'sig')}</div>` : `<div class="e"><b>Frei</b><span>${st[i]}</span></div>`).join('')}</div>
-    ${S.stall ? '<p class="sm bad">Es fehlt Geld für Material, die Linie wartet.</p>' : ''}
-    ${proto ? `<div class="f"><div class="l">Prototyp ${esc(proto.name)}<output>${pc(proto.p)}</output></div>${bar(proto.p, 'sig')}${proto.halt ? `<span class="sm bad">Es fehlt Geld für das Material (${kr(G.protoCost(proto.s))}).</span>` : ''}</div>` : ''}
+    return `<h2>Werk</h2><div class="sta">${S.line.map((u, i) => u ? `<div><b>${esc(G.model(S, u.mid).name)}</b><span class="sm">${(G.model(S, u.mid).kit ? sk : st)[i]}${u.job ? ', Kundenflugzeug' : ''}</span>${bar(u.p * 3 - i, 'sig')}</div>` : `<div class="e"><b>Frei</b><span>${st[i]}</span></div>`).join('')}</div>
+    ${S.noFrame && G.model(S, S.noFrame) ? `<p class="sm bad">Für ${esc(G.model(S, S.noFrame).name)} fehlt ein gebrauchtes Flugzeug. Kauf eins unter Umbau.</p>` : ''}${S.stall ? '<p class="sm bad">Es fehlt Geld für Material, die Linie wartet.</p>' : ''}
+    ${proto ? `<div class="f"><div class="l">Prototyp ${esc(proto.name)}<output>${pc(proto.p)}</output></div>${bar(proto.p, 'sig')}${proto.halt ? `<span class="sm bad">Es fehlt Geld für das Material (${kr(G.protoCostOf(S, proto))}).</span>` : ''}</div>` : ''}
     <div class="f"><div class="l">Arbeitstempo</div>${seg('tempo', D.TEMPO.map((t, i) => [i, t.name]), S.tempo)}<span class="sm">Schneller bauen senkt die Qualität. Das kann später Nachbesserungen kosten.</span></div>
-    ${ser.length ? `<h3>Auf Lager bauen</h3>${ser.map(m => `<div class="row sp"><div class="grow"><b>${esc(m.name)}</b><br><span class="sm">${S.stock[m.id] || 0} im Lager, ${m.built} gebaut, ${kr(G.fullCost(S, m))} Kosten</span></div><div class="row"><button class="b s" data-a="wish:${m.id}:-1" aria-label="Weniger ${esc(m.name)}">−</button><b class="num">${S.wish[m.id] || 0}</b><button class="b s" data-a="wish:${m.id}:1" aria-label="Mehr ${esc(m.name)}">+</button></div></div>`).join('')}` : ''}
+    ${ser.length ? `<h3>Auf Lager bauen</h3>${ser.map(m => `<div class="row sp"><div class="grow"><b>${esc(m.name)}</b><br><span class="sm">${S.stock[m.id] || 0} im Lager, ${m.built} ${m.kit ? 'umgebaut' : 'gebaut'}, ${kr(G.fullCost(S, m))} Kosten${m.kit ? ` plus Flugzeug, ${S.frames.filter(f => f.ref === m.ref).length} im Hof` : ''}</span></div><div class="row"><button class="b s" data-a="wish:${m.id}:-1" aria-label="Weniger ${esc(m.name)}">−</button><b class="num">${S.wish[m.id] || 0}</b><button class="b s" data-a="wish:${m.id}:1" aria-label="Mehr ${esc(m.name)}">+</button></div></div>`).join('')}` : ''}
     <h3>Aufträge</h3>${open ? `<table>${open}</table>` : `<p class="lead">${ser.length ? 'Noch keine offenen Aufträge. Schau im Markt nach Anfragen.' : 'Noch kein zugelassenes Flugzeug. Dein Weg beginnt im Entwurf.'}</p>`}
     <h3>Neuigkeiten</h3><table>${S.log.slice(0, 7).map(l => `<tr><td class="${l.kind === 'bad' ? 'bad' : l.kind === 'good' ? 'ok' : ''}">${esc(l.t)}</td><td class="sm">${dstr(l.d)}</td></tr>`).join('') || '<tr><td>Die Halle ist leer, die Lichter sind an.</td><td></td></tr>'}</table>`;
   },
   entwurf() {
     if (!draft) return `<h2>Neuer Entwurf</h2><p class="lead">Was soll dein Flugzeug können? Das Ziel gibt dir einen Startpunkt, ändern kannst du danach alles.</p>${Object.entries(D.PROFILES).map(([k, p]) => `<button class="card" data-a="new:${k}"><h3>${p.name}</h3><span>${p.text}</span><span class="sm">${p.goal.seats} Sitze, ${n0(p.goal.range)} km, Landebahn bis ${n0(p.goal.runway)} m, um ${kr(p.goal.price)}</span></button>`).join('')}
-    ${S.models.length ? `<h3>Auf Basis von</h3>${S.models.map(m => `<button class="card" data-a="copy:${m.id}"><b>${esc(m.name)}</b><span class="sm">${m.d.seats} Sitze, ${n0(m.s.range)} km, ${n0(m.s.runway)} m Landebahn</span></button>`).join('')}` : ''}`;
+    ${S.models.some(m => !m.kit) ? `<h3>Auf Basis von</h3>${S.models.filter(m => !m.kit).map(m => `<button class="card" data-a="copy:${m.id}"><b>${esc(m.name)}</b><span class="sm">${m.d.seats} Sitze, ${n0(m.s.range)} km, ${n0(m.s.runway)} m Landebahn</span></button>`).join('')}` : ''}`;
     const d = draft, body = { rumpf: () => range('len', 'Länge') + range('dia', 'Durchmesser', 'Breiter heißt mehr Sitze nebeneinander und mehr Laderaum.') + range('nose', 'Nase') + range('tail', 'Heck') + mat('rumpf'),
       fluegel: () => range('span', 'Spannweite') + range('chord', 'Flügeltiefe', 'Große Flügel verkürzen die Landebahn, bremsen aber im Reiseflug.') + range('sweep', 'Pfeilung') + `<div class="f"><div class="l">Höhe am Rumpf</div>${seg('set:wingPos', [['tief', 'Tief'], ['mitte', 'Mitte'], ['hoch', 'Hoch']], d.wingPos)}</div>` + range('wx', 'Lage am Rumpf', '') + `<button class="b s" data-a="balance">Schwerpunkt ausgleichen</button><div class="f"><div class="l">Winglets</div>${seg('set:winglets', [['false', 'Ohne'], ['true', G.has(S, 'winglets') ? 'Mit' : 'Mit (Forschung)', !G.has(S, 'winglets')]], d.winglets)}</div><div class="f"><div class="l">Leitwerk</div>${seg('set:tailType', [['std', 'Standard'], ['T', 'T-Form'], ['V', 'V-Form']], d.tailType)}</div>` + mat('fluegel') + mat('leitwerk'),
       antrieb: () => `<div class="f"><div class="l">Anordnung</div>${seg('set:engCount', [[1, 'Einer in der Nase'], [2, 'Zwei am Flügel']], d.engCount)}</div>${Object.entries(D.ENGINES).map(([k, e]) => `<button class="card" data-a="set:engine:${k}" aria-pressed="${d.engine === k}"><b>${e.name}</b><span class="sm">${e.text}. ${n0(e.kw * (G.has(S, 'lader') ? 1.1 : 1))} kW, ${e.mass} kg, ${kr(e.price)}</span></button>`).join('')}${range('fuel', 'Treibstoff')}<div class="f"><div class="l">Fahrwerk</div>${seg('set:retract', [['false', 'Fest'], ['true', G.has(S, 'fahrwerk') ? 'Einziehbar' : 'Einziehbar (Forschung)', !G.has(S, 'fahrwerk')]], d.retract)}</div>`,
@@ -137,14 +147,31 @@ const P = {
     <div id="stats"></div><div id="warns"></div>${seg('sub', [['rumpf', 'Rumpf'], ['fluegel', 'Flügel'], ['antrieb', 'Antrieb'], ['kabine', 'Kabine']], sub)}${body}
     <button class="b s" data-a="wind" aria-pressed="${!!world.windOn}">${world.windOn ? 'Windkanal aus' : 'Windkanal an'}</button><div id="econ"></div><button class="b p" data-a="start" style="width:100%">Projekt starten</button>`;
   },
+  umbau() {
+    const cond = c => `<div class="f"><div class="l sm">Zustand<output>${pc(c)}</output></div>${bar(c)}</div>`;
+    if (um) {
+      const b = G.base(S, um.ref), t = um.ref.slice(2), docs = G.hasDocs(S, um.ref), k = um.kit && G.kitStats(S, um.ref, um.kit), now = G.computeStats(b.d, S), sv = S.survey;
+      const fake = k && { kit: um.kit, ref: um.ref, d: k.d, s: k.s, built: 0 }, full = k && G.fullCost(S, fake), sale = k && G.saleValue(S, fake), job = k && G.jobValue(S, fake), line = (n, a, z) => `<tr><td>${n}</td><td>${k && a !== z ? `<span class="sm">${a}</span> → <b>${z}</b>` : a}</td></tr>`, cargo = (d, s) => n0(s.freeCargo) + ' kg', s2 = k ? k.s : now, d2 = k ? k.d : b.d;
+      return `<div class="row sp"><h2>${esc(b.name)}</h2><button class="b s" data-a="umback">Zurück</button></div>${b.text ? `<p class="lead">${b.text}</p>` : ''}
+      <h3>Umbausatz</h3>${b.kits.filter(x => G.kitWorks(S, um.ref, x)).map(x => { const has = S.models.some(m => m.ref === um.ref && m.kit === x && !m.retired); return `<button class="card" data-a="um:${um.ref.replace(':', '~')}:${x}" aria-pressed="${um.kit === x}" ${has ? 'disabled' : ''}><b>${D.KITS[x].name}${has ? ' <span class="ok">vorhanden</span>' : ''}</b><span class="sm">${D.KITS[x].text}</span></button>`; }).join('') || '<p>Dafür gibt es gerade nichts zu verbessern.</p>'}
+      <table>${line('Sitze', b.d.seats, d2.seats)}${line('Freie Fracht', cargo(b.d, now), cargo(d2, s2))}${line('Motoren', `${b.d.engCount} × ${D.ENGINES[b.d.engine].name}`, `${d2.engCount} × ${D.ENGINES[d2.engine].name}`)}${line('Landebahn', n0(now.runway) + ' m', n0(s2.runway) + ' m')}${line('Reichweite', n0(now.range) + ' km', n0(s2.range) + ' km')}${line('Reisetempo', n0(now.cruise) + ' km/h', n0(s2.cruise) + ' km/h')}</table>
+      ${k ? `<h3>Lohnt sich das?</h3><table><tr><td>Umbau je Stück</td><td>${kr(full)}</td></tr><tr><td>Kunde mit eigenem Flugzeug zahlt etwa</td><td class="${job > full ? 'ok' : 'bad'}">${kr(Math.round(job / 100) * 100)}</td></tr><tr><td>Gebrauchtes Flugzeug in gutem Zustand</td><td>${kr(b.frame)}</td></tr><tr><td>Fertig umgebaut verkauft, etwa</td><td class="${sale > full + b.frame ? 'ok' : 'bad'}">${kr(Math.round(sale / 500) * 500)}</td></tr><tr><td>Entwicklung, etwa ${n0(k.effort / S.engineers)} Tage</td><td>${kr(G.kitCost(k.effort))}</td></tr></table><p class="sm">Nötige Tests: ${D.KITS[um.kit].tests.map(x => G.testName({ kit: um.kit }, x)).join(', ')}.</p>` : ''}
+      ${docs ? (k ? `<button class="b p" data-a="kit" style="width:100%">Umbausatz entwickeln</button>` : '') : `<h3>Unterlagen</h3><p class="sm">Für fremde Flugzeuge brauchst du die Baupläne. Kauf sie vom Hersteller oder lass dein Team ein Exemplar vermessen.</p>${sv?.t === t ? `<div class="f"><div class="l">Vermessung<output>${pc(sv.p / sv.need)}</output></div>${bar(sv.p / sv.need, 'sig')}</div>` : ''}<div class="row"><button class="b p" data-a="license:${t}">Lizenz für ${kr(b.license)}</button>${sv ? '' : `<button class="b" data-a="survey:${t}">Selbst vermessen, etwa ${n0(b.survey / S.engineers)} Tage</button>`}</div>`}`;
+    }
+    const own = S.models.filter(m => !m.kit && m.phase === 'serie' && m.sold > 4 && S.day - m.cert > 500).map(m => 'm:' + m.id), sell = f => Math.round(G.base(S, f.ref).frame * f.cond * .6);
+    return `<h2>Umbau</h2><p class="lead">Mach aus alten Flugzeugen neue Chancen. Ein Umbausatz lässt sich für jedes Flugzeug desselben Typs nutzen.</p>
+    ${[...Object.keys(D.TYPES).map(t => 't:' + t), ...own].map(r => { const b = G.base(S, r), have = S.models.filter(m => m.ref === r).length; return `<button class="card" data-a="um:${r.replace(':', '~')}"><b>${esc(b.name)}</b><span class="sm">${b.text || 'Dein eigenes Muster, jetzt reif für ein Upgrade.'}</span><span class="sm fw ${G.hasDocs(S, r) ? 'ok' : ''}">${G.hasDocs(S, r) ? 'Unterlagen vorhanden' : S.survey?.t === r.slice(2) ? `Wird vermessen: ${pc(S.survey.p / S.survey.need)}` : 'Unterlagen fehlen'}${have ? `, ${have} ${have > 1 ? 'Umbausätze' : 'Umbausatz'}` : ''}</span></button>`; }).join('')}
+    <h3>Gebrauchtmarkt</h3>${S.used.map(u => { const b = G.base(S, u.ref); return `<div class="item"><div class="row sp"><b>${esc(b.name)}</b><span class="sm">noch ${Math.max(1, Math.ceil(u.until - S.day))} Tage</span></div>${cond(u.cond)}<div class="row sp"><span class="sm">Reparatur beim Umbau: ${kr(G.repair(S, u))}</span><button class="b s" data-a="buyf:${u.id}">Kaufen für ${kr(u.price)}</button></div>${u.cond < .55 ? '<span class="sm bad">Stark ermüdet: Der Umbau dauert deutlich länger.</span>' : ''}</div>`; }).join('') || '<p class="lead">Gerade steht nichts zum Verkauf. Schau in ein paar Wochen wieder rein.</p>'}
+    <h3>In deinem Hof</h3>${S.frames.length ? `<table>${S.frames.map(f => `<tr><td><b>${esc(G.base(S, f.ref).name)}</b><br><span class="sm">Zustand ${pc(f.cond)}</span></td><td><button class="b s" data-a="sellf:${f.id}">Verkaufen (${kr(sell(f))})</button></td></tr>`).join('')}</table>` : '<p class="lead">Der Hof ist leer.</p>'}`;
+  },
   projekte() {
-    if (!S.models.length) return `<h2>Projekte</h2><p class="lead">Noch kein Projekt. Entwirf zuerst ein Flugzeug.</p><button class="b p" data-a="tab:entwurf">Zum Entwurf</button>`;
+    if (!S.models.length) return `<h2>Projekte</h2><p class="lead">Noch kein Projekt. Entwirf ein Flugzeug oder entwickle einen Umbausatz.</p><button class="b p" data-a="tab:entwurf">Zum Entwurf</button>`;
     return `<h2>Projekte</h2>${[...S.models].reverse().map(projectCard).join('')}`;
   },
   markt() {
     const live = S.models.filter(m => m.phase === 'serie' && !m.retired);
     return `<h2>Markt</h2>${S.marketEvent ? `<p class="${S.marketEvent.k === 'bad' ? 'bad' : 'ok'} fw">${esc(S.marketEvent.t)}</p>` : ''}
-    ${S.inquiries.map(q => { const m = G.model(S, q.mid), c = G.fullCost(S, m), v = bids[q.id] ??= q.guess, lo = Math.round(c * .8 / 100) * 100, hi = Math.round(q.guess * 1.45 / 100) * 100; return `<div class="item"><div class="row sp"><h3>${esc(q.cust)}</h3><span class="sm">noch ${Math.max(0, Math.ceil(q.until - S.day))} Tage</span></div><p>${D.SEGMENTS[q.seg].name} möchte <b>${q.qty} × ${esc(m.name)}</b>. Heimatplatz mit ${n0(q.field)} m Landebahn.</p>${q.msg ? `<p class="fw ${q.bad ? 'bad' : ''}">${esc(q.msg)}</p>` : ''}
+    ${S.inquiries.map(q => { const m = G.model(S, q.mid), c = qCost(q), v = bids[q.id] ??= q.guess, lo = Math.round(c * .8 / 100) * 100, hi = Math.round(q.guess * 1.45 / 100) * 100; return `<div class="item"><div class="row sp"><h3>${esc(q.cust)}</h3><span class="sm">noch ${Math.max(0, Math.ceil(q.until - S.day))} Tage</span></div><p>${q.job ? `${D.SEGMENTS[q.seg].name} bringt ${q.qty > 1 ? q.qty + ' eigene Flugzeuge' : 'ein eigenes Flugzeug'} und möchte den Umbau zu <b>${esc(m.name)}</b>.` : `${D.SEGMENTS[q.seg].name} möchte <b>${q.qty} × ${esc(m.name)}</b>. Heimatplatz mit ${n0(q.field)} m Landebahn.`}</p>${q.msg ? `<p class="fw ${q.bad ? 'bad' : ''}">${esc(q.msg)}</p>` : ''}
       <div class="f"><label for="q-${q.id}">Preis je Stück<output id="qo-${q.id}">${kr(v)}</output></label><input type="range" id="q-${q.id}" data-q="${q.id}" min="${lo}" max="${hi}" step="100" value="${v}"><span class="sm" id="qm-${q.id}">${margin(v, c, q.qty)}</span><span class="sm">Dein Verkauf schätzt ${kr(q.guess)}. Lieferzeit ${n0(G.leadTime(S, q.mid, q.qty))} Tage.</span></div><div class="row"><button class="b p" data-a="bid:${q.id}">Anbieten</button><button class="b" data-a="decline:${q.id}">Absagen</button></div></div>`; }).join('') || `<p class="lead">${live.length ? 'Gerade keine Anfragen. Ein guter Ruf und kurze Landebahnen bringen mehr Kunden.' : 'Kunden melden sich, sobald ein Flugzeug zugelassen ist.'}</p>`}
     ${live.length ? `<h3>Deine Flugzeuge am Markt</h3><table>${live.map(m => `<tr><td><b>${esc(m.name)}</b><br><span class="sm">Braucht ${n0(m.s.runway)} m: passt auf ${pc(G.access(m.s.runway))} der Plätze${S.lost[m.id] ? `. ${S.lost[m.id] === 1 ? 'Ein Kunde hatte' : S.lost[m.id] + ' Kunden hatten'} eine zu kurze Landebahn` : ''}${G.ageFactor(S, m) < .97 ? `. Veraltet langsam: ${pc(G.ageFactor(S, m))} Marktwert` : ''}</span></td><td>${m.sold} verkauft</td></tr>`).join('')}</table>` : ''}`;
   },
@@ -159,7 +186,7 @@ const P = {
     const h = S.hist, mx = Math.max(1, ...h), mn = Math.min(0, ...h), pts = h.map((v, i) => `${(i / Math.max(1, h.length - 1) * 340).toFixed(1)},${(96 - (v - mn) / (mx - mn) * 90).toFixed(1)}`).join(' '), staff = (k, t, n, w, tx) => `<div class="row sp"><div class="grow"><b>${t}</b><br><span class="sm">${tx} ${kr(w)} im Monat je Person</span></div><div class="row"><button class="b s" data-a="hire:${k}:-1" aria-label="${t} entlassen">−</button><b class="num" style="min-width:26px;text-align:center">${n}</b><button class="b s" data-a="hire:${k}:1" aria-label="${t} einstellen">+</button></div></div>`;
     return `<h2>${esc(S.name)}</h2><p class="lead">${D.LOCATIONS[S.loc].name}, ${D.LOCATIONS[S.loc].land}. ${D.DIFF[S.diff].name}.</p>
     ${h.length > 1 ? `<div><div class="sm">Kassenstand je Monat, höchster Wert ${kr(mx)}</div><svg viewBox="0 0 340 100" width="100%" role="img" aria-label="Verlauf des Kassenstands"><line x1="0" x2="340" y1="${96 - (0 - mn) / (mx - mn) * 90}" y2="${96 - (0 - mn) / (mx - mn) * 90}" stroke="#b9c3bd"/><polyline points="${pts}" fill="none" stroke="#c9461b" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg></div>` : ''}
-    <table><tr><td>Fixkosten im Monat</td><td>${kr(G.fixedCost(S))}</td></tr><tr><td>Einnahmen im letzten Monat</td><td>${kr(S.last.in)}</td></tr><tr><td>Ausgaben im letzten Monat</td><td>${kr(S.last.out)}</td></tr><tr><td>Davon Service und Ersatzteile</td><td>${kr(S.service || 0)}</td></tr>${S.investor ? `<tr><td>Anteil des Investors</td><td>${pc(S.investor)}</td></tr>` : ''}<tr><td>Ausgeliefert</td><td>${S.delivered} Flugzeuge</td></tr></table>
+    <table><tr><td>Fixkosten im Monat</td><td>${kr(G.fixedCost(S))}</td></tr><tr><td>Einnahmen im letzten Monat</td><td>${kr(S.last.in)}</td></tr><tr><td>Ausgaben im letzten Monat</td><td>${kr(S.last.out)}</td></tr><tr><td>Davon Service und Ersatzteile</td><td>${kr(S.service || 0)}</td></tr>${S.investor ? `<tr><td>Anteil des Investors</td><td>${pc(S.investor)}</td></tr>` : ''}<tr><td>Ausgeliefert</td><td>${S.delivered} Flugzeuge</td></tr>${S.jobs ? `<tr><td>Davon Umbauten für Kunden</td><td>${S.jobs}</td></tr>` : ''}</table>
     <h3>Team</h3>${staff('engineers', 'Ingenieure', S.engineers, G.wageEng(S), 'Konstruktion und Forschung.')}${staff('workers', 'Arbeiter', S.workers, G.wageWork(S), 'Prototypen und Serie.')}
     <div class="f"><div class="l">Testpilot</div>${D.PILOTS.map((p, i) => `<button class="card" data-a="pilot:${i}" aria-pressed="${S.pilot === i}"><b>${p.name}</b><span class="sm">${p.text}. ${kr(p.wage * D.LOCATIONS[S.loc].wage)} im Monat</span></button>`).join('')}</div>
     <h3>Kredit</h3><p>${S.loan ? `Du schuldest der Bank ${kr(S.loan)} zu 0,8 % im Monat.` : 'Du hast keine Schulden.'} Der Rahmen liegt bei ${kr(G.loanMax(S))}.</p><div class="row"><button class="b s" data-a="loan:25000" ${S.loan >= G.loanMax(S) ? 'disabled' : ''}>25.000 Kr leihen</button><button class="b s" data-a="loan:-25000" ${S.loan ? '' : 'disabled'}>25.000 Kr tilgen</button></div>
@@ -167,25 +194,29 @@ const P = {
   },
 };
 const mat = g => `<div class="f"><div class="l">Material ${D.MAT_GROUPS[g]}</div>${seg('mat:' + g, Object.entries(D.MATERIALS).map(([k, m]) => [k, m.name, m.needs && !G.has(S, m.needs)]), draft.mats[g])}<span class="sm">${D.MATERIALS[draft.mats[g]].text}${G.has(S, 'ganzmetall') ? '' : ' Aluminium musst du erst erforschen.'}</span></div>`;
+const qCost = q => { const m = G.model(S, q.mid); return G.fullCost(S, m) + (m.kit && !q.job ? G.base(S, m.ref).frame : 0); };
 const margin = (v, c, q) => { const g = v - c; return `Kosten etwa ${kr(c)}, ${g >= 0 ? 'Gewinn' : 'Verlust'} je Stück ${kr(Math.abs(g))}${q > 1 ? `, zusammen ${kr(Math.abs(g * q))}` : ''}.`; };
 function projectCard(m) {
-  const spec = `<p class="sm">${m.d.seats} Sitze, ${n0(m.s.range)} km, ${n0(m.s.cruise)} km/h, ${n0(m.s.runway)} m Landebahn, ${n0(m.s.freeCargo)} kg Fracht</p>`; let b = '';
+  const spec = `<p class="sm">${m.kit ? D.KITS[m.kit].name + '. ' : ''}${m.d.seats ? m.d.seats + ' Sitze' : 'Reiner Frachter'}, ${n0(m.s.range)} km, ${n0(m.s.cruise)} km/h, ${n0(m.s.runway)} m Landebahn, ${n0(m.s.freeCargo)} kg Fracht</p>`; let b = '';
   if (m.phase === 'dev') b = `<div class="f"><div class="l">Konstruktion<output>${pc(m.p)}</output></div>${bar(m.p, 'sig')}<span class="sm">Noch etwa ${n0((1 - m.p) * m.effort / S.engineers)} Tage.</span></div>`;
-  if (m.phase === 'proto') b = `<div class="f"><div class="l">Prototyp im Bau<output>${pc(m.p)}</output></div>${bar(m.p, 'sig')}${m.halt ? `<span class="sm bad">Es fehlen ${kr(G.protoCost(m.s))} für Material.</span>` : ''}</div>`;
+  if (m.phase === 'proto') b = `<div class="f"><div class="l">Prototyp im Bau<output>${pc(m.p)}</output></div>${bar(m.p, 'sig')}${m.halt ? `<span class="sm bad">Es fehlen ${kr(G.protoCostOf(S, m))} für Material.</span>` : ''}</div>`;
   if (m.phase === 'cert') b = `<div class="f"><div class="l">Behörde prüft<output>${pc(m.p)}</output></div>${bar(m.p, 'sig')}</div>`;
   if (m.phase === 'serie') b = m.retired ? '<p class="sm">Rechte verkauft.</p>' : `<p class="ok fw">Zugelassen. ${m.sold} verkauft.</p>`;
   if (m.phase === 'test') {
     const j = m.job, w = G.weather(S, m.at);
     b = `<p>Der Prototyp steht in <b>${esc(G.siteName(S, m.at))}</b>. Wetter dort: ${D.WEATHER[w]}.</p>${m.fix > 0 ? `<p class="bad fw">Mangel wird behoben, noch etwa ${Math.ceil(m.fix / S.engineers)} Tage.</p>` : ''}
-    <div class="tests">${Object.entries(D.TESTS).map(([k, T]) => { const s = m.tests[k], e = G.canTest(S, m, k), run = j && j.id === k; const ic = s === 'ok' ? '<svg viewBox="0 0 20 20" fill="none" stroke="#2c7047" stroke-width="3"><path d="M3 10l5 5 9-11"/></svg>' : s === 'again' || s === 'fail' ? '<svg viewBox="0 0 20 20" fill="none" stroke="#b3321c" stroke-width="2.5"><path d="M4 10a6 6 0 1 0 2-4.5M6 2v4h4"/></svg>' : '<svg viewBox="0 0 20 20" fill="none" stroke="#4a6275" stroke-width="2"><circle cx="10" cy="10" r="7"/></svg>';
+    <div class="tests">${Object.entries(D.TESTS).filter(([k]) => G.testsOf(m).includes(k)).map(([k, T]) => { const s = m.tests[k], e = G.canTest(S, m, k), run = j && j.id === k; const ic = s === 'ok' ? '<svg viewBox="0 0 20 20" fill="none" stroke="#2c7047" stroke-width="3"><path d="M3 10l5 5 9-11"/></svg>' : s === 'again' || s === 'fail' ? '<svg viewBox="0 0 20 20" fill="none" stroke="#b3321c" stroke-width="2.5"><path d="M4 10a6 6 0 1 0 2-4.5M6 2v4h4"/></svg>' : '<svg viewBox="0 0 20 20" fill="none" stroke="#4a6275" stroke-width="2"><circle cx="10" cy="10" r="7"/></svg>';
       let act = '', det = ''; if (s === 'ok') act = '<span class="sm ok">Bestanden</span>';
       else if (run) { act = j.phase === 'wait' ? `<button class="b s" data-a="unwait:${m.id}">Abbrechen</button>` : ''; det = `<span class="sm fw">${j.phase === 'wait' ? `Wartet auf ${({ klar: 'gutes Wetter', trocken: 'trockenes Wetter', nacht: 'eine klare Nacht', regen: 'Regen', schnee: 'Schnee' })[T.cond]}` : j.phase === 'ferry' ? `Überführung nach ${G.siteName(S, j.to)}, noch ${j.left} Tage` : 'Test läuft'}</span>`; }
       else if (!e) { const now = G.condOk(T.cond, w); act = `<button class="b s ${now ? 'p' : ''}" data-a="test:${m.id}:${k}">${now ? 'Starten' : 'Warten'}</button>`; const site = T.cond === 'schnee' ? 'frost' : T.cond === 'regen' ? 'kap' : 'home'; if (!now && m.at !== site || (m.at !== 'home' && site === 'home' && !now)) { const f = G.ferryInfo(S, m, site); det = `<button class="b s" data-a="test:${m.id}:${k}:${site}">Nach ${G.siteName(S, site)}: ${f.days} Tage, ${kr(f.cost)}</button>${f.stops ? `<span class="sm">${f.stops} ${f.stops > 1 ? 'Zwischenlandungen' : 'Zwischenlandung'}</span>` : ''}`; } }
-      return `<div>${ic}<div><b>${T.name}</b><br><span class="sm">${!s && e && !run && e.startsWith('Braucht') ? e : T.text}</span></div>${act || '<span></span>'}${det ? `<div class="d">${det}</div>` : ''}</div>`; }).join('')}</div>
-    ${m.at !== 'home' && !j ? `<button class="b s" data-a="home:${m.id}">Nach Hause fliegen (${kr(G.ferryInfo(S, m, 'home').cost)})</button>` : ''}${m.tests.erstflug === 'fail' || (m.d.cockpit < 1 && m.tests.erstflug === 'ok') ? `<button class="b s" data-a="rework:${m.id}">Entwurf überarbeiten</button>` : ''}`;
+      return `<div>${ic}<div><b>${G.testName(m, k)}</b><br><span class="sm">${!s && e && !run && e.startsWith('Braucht') ? e : T.text}</span></div>${act || '<span></span>'}${det ? `<div class="d">${det}</div>` : ''}</div>`; }).join('')}</div>
+    ${m.at !== 'home' && !j ? `<button class="b s" data-a="home:${m.id}">Nach Hause fliegen (${kr(G.ferryInfo(S, m, 'home').cost)})</button>` : ''}${m.tests.erstflug === 'fail' || (m.d.cockpit < 1 && m.tests.erstflug === 'ok') && !m.kit ? `<button class="b s" data-a="rework:${m.id}">Entwurf überarbeiten</button>` : ''}`;
   }
   return `<div class="item"><h3>${esc(m.name)}</h3>${spec}${b}</div>`;
 }
+
+/* ---------- Umbau-Vorschau ---------- */
+function showUm() { if (!um) return; world.setWind(false); const k = um.kit && G.kitStats(S, um.ref, um.kit), d = k ? k.d : G.base(S, um.ref).d; world.setDesign(d, k ? k.s : G.computeStats(d, S), { ...(k ? liv() : oldLiv(S, um.ref)), reg: 'EF-' + String(S.nextId).padStart(3, '0') }); }
 
 /* ---------- Entwurf live ---------- */
 function refreshDraft(geo = true) {
@@ -223,22 +254,27 @@ const A = {
   newgame: () => dialog('<h2>Neues Spiel?</h2><p>Dein jetziger Spielstand wird dabei überschrieben. Sichere ihn vorher als Datei, wenn du ihn behalten willst.</p><div class="acts"><button class="b p" data-a="close">Zurück</button><button class="b" data-a="reallynew">Neu anfangen</button></div>'),
   reallynew: () => { store.del(KEY); S = null; ['#top', '#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); start(); },
   rescue: (h, id) => { G.rescue(S, h, +id); closeModal(); render(true); save(); }, giveup: () => { G.giveUp(S); store.del(KEY); dialog(`<h2>Das war's</h2><p>${esc(S.name)} schließt die Tore nach ${S.delivered} ausgelieferten Flugzeugen.</p><div class="acts"><button class="b p" data-a="reallynew">Neu anfangen</button></div>`); },
-  loc: v => { form.loc = v; start(); }, diff: v => { form.diff = v; start(); }, col: v => { form.col = +v; start(); }, cont: () => { const s = readSave(); if (s) boot(s); }, go: () => { const name = (form.name || '').trim() || 'Morgenrot Flugzeugbau'; boot(G.newGame({ name, loc: form.loc, diff: form.diff, color: COLORS[form.col][0], color2: COLORS[form.col][1] })); },
+  um: (ref, kit) => { ref = ref.replace('~', ':'); um = { ref, kit: kit || null }; render(true); showUm(); setTimeout(() => world.goto('design', world.mode !== 'design'), 40); $('#panel').scrollTop = 0; }, umback: () => { um = null; world.goto('werk', true); render(true); },
+  kit: () => { const e = G.startKit(S, um.ref, um.kit); if (e) return toast(e, 'bad'); um = null; toast('Umbausatz in Entwicklung.', 'good'); open('projekte'); save(); },
+  license: t => { const e = G.buyLicense(S, t); if (e) toast(e, 'bad'); render(true); }, survey: t => { const e = G.startSurvey(S, t); if (e) toast(e, 'bad'); render(true); },
+  buyf: id => { const e = G.buyFrame(S, +id); if (e) toast(e, 'bad'); world.sync(S, liv()); render(true); }, sellf: id => { G.sellFrame(S, +id); world.sync(S, liv()); render(true); },
+  path: v => { form.path = v; start(); }, loc: v => { form.loc = v; start(); }, diff: v => { form.diff = v; start(); }, col: v => { form.col = +v; start(); }, cont: () => { const s = readSave(); if (s) boot(s); }, go: () => { const name = (form.name || '').trim() || 'Morgenrot Flugzeugbau'; boot(G.newGame({ name, loc: form.loc, diff: form.diff, path: form.path, color: COLORS[form.col][0], color2: COLORS[form.col][1] })); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.a.split(':'); A[k]?.(...a); });
 addEventListener('pointerdown', () => down = true, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => down = false, 60), true);
-document.addEventListener('input', e => { const t = e.target; if (t.dataset.r) { draft[t.dataset.r] = +t.value; refreshDraft(); } else if (t.dataset.q) { const q = S.inquiries.find(x => x.id === +t.dataset.q); if (!q) return; bids[q.id] = +t.value; $('#qo-' + q.id).textContent = kr(+t.value); $('#qm-' + q.id).textContent = margin(+t.value, G.fullCost(S, G.model(S, q.mid)), q.qty); } else if (t.id === 'dn') draft.name = t.value; else if (t.id === 'cn') form.name = t.value; });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.r) { draft[t.dataset.r] = +t.value; refreshDraft(); } else if (t.dataset.q) { const q = S.inquiries.find(x => x.id === +t.dataset.q); if (!q) return; bids[q.id] = +t.value; $('#qo-' + q.id).textContent = kr(+t.value); $('#qm-' + q.id).textContent = margin(+t.value, qCost(q), q.qty); } else if (t.id === 'dn') draft.name = t.value; else if (t.id === 'cn') form.name = t.value; });
 document.addEventListener('change', e => { if (e.target.type === 'range') e.target.blur(); });
 addEventListener('keydown', e => { if (!S || modalOpen || world.flight || /INPUT/.test(e.target.tagName) && e.target.type === 'text') return; if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur(); setSpeed(speed ? 0 : back); } else if (e.key === '1') setSpeed(1); else if (e.key === '2') setSpeed(3); else if (e.key === '3') setSpeed(10); });
 addEventListener('visibilitychange', () => { if (document.hidden) { save(); world.snd(false); } }); addEventListener('pagehide', save);
 
 /* ---------- Start ---------- */
-const form = { name: '', loc: 'mitte', diff: 'normal', col: 0 };
+const form = { path: 'hersteller', name: '', loc: 'mitte', diff: 'normal', col: 0 };
 function readSave() { try { const s = JSON.parse(store.get(KEY)); return s && s.v === 1 ? s : null; } catch { return null; } }
 function start() {
   const s = readSave(), y = $('.dlg') ? $('#modal').scrollTop : 0; world.sign(form.name || 'Erstflug');
-  dialog(`<div class="start"><div><h1>Erstflug</h1><p class="lead">1950. Eine leere Halle, sechs Ingenieure und deine Idee vom Fliegen.</p></div>${s ? `<button class="b p" data-a="cont">Weiterspielen: ${esc(s.name)}, ${dstr(s.day)}</button>` : ''}
+  dialog(`<div class="start"><div><h1>Erstflug</h1><p class="lead">1950. Eine leere Halle, eine Handvoll Ingenieure und deine Idee vom Fliegen.</p></div>${s ? `<button class="b p" data-a="cont">Weiterspielen: ${esc(s.name)}, ${dstr(s.day)}</button>` : ''}
   <div class="f"><label for="cn">Name deiner Firma</label><input type="text" id="cn" maxlength="24" value="${esc(form.name)}" placeholder="Morgenrot Flugzeugbau"></div>
+  <div class="f"><div class="l">Womit fängst du an?</div><div class="cols two">${Object.entries(D.PATHS).map(([k, l]) => `<button class="card" data-a="path:${k}" aria-pressed="${form.path === k}"><b>${l.name}</b><span class="sm">${l.text}</span></button>`).join('')}</div></div>
   <div class="f"><div class="l">Standort</div><div class="cols">${Object.entries(D.LOCATIONS).map(([k, l]) => `<button class="card" data-a="loc:${k}" aria-pressed="${form.loc === k}"><b>${l.name}, ${l.land}</b><span class="sm">${l.text}</span></button>`).join('')}</div></div>
   <div class="f"><div class="l">Schwierigkeit</div>${seg('diff', Object.entries(D.DIFF).map(([k, d]) => [k, `${d.name}, ${n0(d.cash / 1000)}.000 Kr`]), form.diff)}</div>
   <div class="f"><div class="l">Hausfarben</div><div class="sw">${COLORS.map((c, i) => `<button data-a="col:${i}" aria-pressed="${form.col === i}" aria-label="Farbe ${i + 1}" style="background:linear-gradient(${c[0]} 66%,${c[1]} 66%)"></button>`).join('')}</div></div>

@@ -85,10 +85,12 @@ export const SEGMENTS = {
   schule: { name: 'Flugschule', perYear: 13, runway: [420, 950], qty: [1, 4] },
   privat: { name: 'Privatkunde', perYear: 21, runway: [380, 1050], qty: [1, 1] },
   airline: { name: 'Kleine Airline', perYear: 5.5, runway: [600, 1700], qty: [1, 3] },
+  fracht: { name: 'Frachtflieger', perYear: 5, runway: [700, 1700], qty: [1, 2] },
 };
 export const NAMES = {
   schule: ['Flugschule Kranich', 'Fliegerclub Amsel', 'Flugschule Nordwind', 'Aeroclub Lindental', 'Akademie Himmelblau', 'Fliegerschule Habicht'],
   privat: ['Dr. Elsa Wagner', 'Fabrikant Holm', 'Familie Castell', 'Winzer Moreau', 'Architektin Sand', 'Landarzt Petri', 'Reeder Thomsen', 'Gräfin Almeda', 'Ingenieur Kosta'],
+  fracht: ['Güterflug Brandner', 'Eilfracht Nord', 'Luftcargo Silva', 'Postflug Meridian', 'Kontor Hansen'],
   airline: ['Inselflug Merle', 'Transalpin Linien', 'Küsten-Luftdienst', 'Aero Valdez', 'Nordstern Air', 'Talverbindung GmbH', 'Luftpost Ostmark'],
 };
 
@@ -109,4 +111,27 @@ export const PROFILES = {
 export const LIMITS = {
   seats: [2, 19, 1, ''], len: [6, 18, .1, 'm'], dia: [1, 2.4, .05, 'm'], nose: [0, 1, .05, ''], tail: [0, 1, .05, ''],
   span: [8, 27, .1, 'm'], chord: [1, 3, .05, 'm'], sweep: [0, 20, 1, '°'], wx: [.2, .55, .005, ''], fuel: [50, 2400, 10, 'l'], cargo: [0, 1600, 10, 'kg'],
+};
+
+/* ---------- Umrüstbetrieb ---------- */
+// Fremde Flugzeuge, die es gebraucht gibt. d = Entwurf wie im Zeichensaal.
+const W = { rumpf: 'stahl', fluegel: 'stahl', leitwerk: 'holz' }, ALU = { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' };
+export const TYPES = {
+  c9: { name: 'Atlas C-9', mil: 1, frame: 26000, license: 26000, survey: 190, kits: ['zivil', 'fracht'], seats: 14, text: 'Ausgemusterter Militärtransporter. Robust, geräumig und billig zu haben.',
+    d: { seats: 6, len: 14.8, dia: 1.95, nose: .25, tail: .7, span: 22, chord: 2.3, sweep: 0, wingPos: 'hoch', wx: .36, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1200, cargo: 900, cockpit: 0, comfort: 0, door: 1, mats: ALU } },
+  t3: { name: 'Atlas T-3', mil: 1, frame: 4200, license: 6000, survey: 90, kits: ['zivil'], seats: 2, text: 'Alter Militärtrainer. Flugschulen nehmen ihn gern, wenn er zivil zugelassen ist.',
+    d: { seats: 2, len: 7.8, dia: 1.15, nose: .2, tail: .3, span: 11, chord: 1.7, sweep: 0, wingPos: 'tief', wx: .3, tailType: 'std', engCount: 1, engine: 'k6', fuel: 150, cargo: 10, cockpit: 0, comfort: 0, door: 0, mats: W } },
+  m7: { name: 'Merkur 7', frame: 11000, license: 24000, survey: 170, kits: ['technik', 'fracht'], text: 'Linienflugzeug aus den Dreißigern. Gute Zelle, schwache Motoren.',
+    d: { seats: 12, len: 13.4, dia: 1.7, nose: .35, tail: .4, span: 18.5, chord: 2.2, sweep: 0, wingPos: 'tief', wx: .36, tailType: 'std', engCount: 2, engine: 'k6', fuel: 650, cargo: 160, cockpit: 0, comfort: 0, door: 1, mats: { rumpf: 'alu', fluegel: 'stahl', leitwerk: 'stahl' } } },
+  r2: { name: 'Rondo Reisevogel', frame: 4200, license: 7000, survey: 90, kits: ['technik'], text: 'Beliebter Viersitzer. Mit stärkerem Motor wird er richtig munter.',
+    d: { seats: 4, len: 8, dia: 1.2, nose: .3, tail: .4, span: 11.4, chord: 1.6, sweep: 0, wingPos: 'hoch', wx: .3, tailType: 'std', engCount: 1, engine: 'k4', fuel: 170, cargo: 20, cockpit: 0, comfort: 0, door: 0, mats: { rumpf: 'stahl', fluegel: 'holz', leitwerk: 'holz' } } },
+};
+export const KITS = {
+  zivil: { name: 'Militär zu Zivil', short: 'Zivil', tests: ['erstflug', 'nacht', 'regen'], text: 'Kabine, Instrumente und zivile Zulassung.' },
+  fracht: { name: 'Umbau zum Frachter', short: 'F', tests: ['erstflug', 'abbruch', 'regen'], text: 'Großes Frachttor, verstärkter Boden, Sitze raus.' },
+  technik: { name: 'Technik-Upgrade', short: 'Plus', tests: ['erstflug', 'stall', 'nacht'], text: 'Stärkere Motoren, neues Cockpit, bessere Kabine.' },
+};
+export const PATHS = {
+  hersteller: { name: 'Hersteller', text: 'Du entwickelst eigene Flugzeuge. Mehr Risiko, mehr Gewinn.' },
+  umruester: { name: 'Umrüster', text: 'Du baust alte Flugzeuge um. 30 % weniger Startgeld, dafür zwei C-9 samt Unterlagen im Hof.' },
 };
