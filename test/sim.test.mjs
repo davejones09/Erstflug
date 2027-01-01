@@ -35,3 +35,29 @@ function play(loc, diff, seed, plan, years = 6) {
 }
 for (const [l, d] of [['mitte', 'normal'], ['nord', 'normal'], ['sued', 'normal'], ['mitte', 'leicht'], ['mitte', 'schwer']]) for (const s of [3, 8]) console.log(JSON.stringify(play(l, d, s, ['schule', 'reise', 'linie'])));
 console.log('OK');
+
+/* ---------- Umrüstbetrieb ---------- */
+{
+  const S = G.newGame({ name: 'U', loc: 'mitte', diff: 'normal', seed: 2, path: 'umruester' });
+  for (const [t, T] of Object.entries(D.TYPES)) for (const k of T.kits) {
+    const r = 't:' + t, x = G.kitStats(S, r, k), m = { ref: r, kit: k, d: x.d, s: x.s, built: 0 }, full = G.fullCost(S, m);
+    console.log(t, k, { sitze: x.d.seats, fracht: x.s.freeCargo, km: x.s.range | 0, bahn: x.s.runway, steig: +x.s.climb.toFixed(1), tage: Math.round(x.effort / 5), kosten: full, zelle: T.frame, verkauf: G.saleValue(S, m) | 0, auftrag: G.jobValue(S, m) | 0 }, x.s.warns.map(w => w.t));
+    assert.ok(G.kitWorks(S, r, k)); assert.ok(x.s.climb > .6); assert.ok(G.saleValue(S, m) > full + T.frame, `${t} ${k} lohnt sich`);
+  }
+  assert.ok(G.startKit(S, 't:m7', 'technik'), 'ohne Unterlagen kein Umbau');
+  const old = JSON.parse(JSON.stringify(G.newGame({ name: 'Alt', loc: 'mitte', diff: 'normal', seed: 4 }))); for (const k of ['path', 'docs', 'survey', 'frames', 'used']) delete old[k]; G.migrate(old); for (let i = 0; i < 400; i++) G.tick(old);
+}
+function umbau(loc, diff, seed, years = 5) {
+  const S = G.newGame({ name: 'U', loc, diff, seed, path: 'umruester' }), plan = [['t:c9', 'zivil'], ['t:c9', 'fracht'], ['t:t3', 'zivil'], ['t:m7', 'technik'], ['t:r2', 'technik']]; let n = 0, broke = 0; const c0 = S.cash;
+  for (let i = 0; i < 365 * years; i++) {
+    if (n < plan.length && S.models.every(m => m.phase === 'serie') && S.cash > (n ? 120000 : 0)) { const [r, k] = plan[n]; if (!G.hasDocs(S, r)) G.buyLicense(S, r.slice(2)); if (!G.startKit(S, r, k)) n++; }
+    G.tick(S); for (const e of S.inbox) if (e.type === 'broke') { broke++; if (!S.rescues.loan) G.rescue(S, 'loan'); else if (!S.rescues.investor) G.rescue(S, 'investor'); else G.giveUp(S); } S.inbox = [];
+    for (const m of S.models) if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { G.planTest(S, m, id); break; }
+    for (const q of [...S.inquiries]) { let p = q.guess; for (let k = 0; k < 3 && S.inquiries.includes(q); k++) { const r = G.bid(S, q, p); p = r.r === 'counter' ? r.price : p * .9; } }
+    for (const u of [...S.used]) if (S.models.some(m => m.ref === u.ref && m.phase === 'serie') && S.frames.filter(f => f.ref === u.ref).length < 2 && u.cond > .5 && S.cash > u.price + 30000) G.buyFrame(S, u.id);
+    assert.ok(Number.isFinite(S.cash));
+  }
+  return { loc, diff, seed, c0, cash: Math.round(S.cash), del: S.delivered, jobs: S.jobs, broke, miles: S.miles, h: S.hist.filter((_, i) => i % 6 === 0).map(x => Math.round(x / 1000)).join(' ') };
+}
+for (const [l, d] of [['mitte', 'normal'], ['sued', 'normal'], ['mitte', 'schwer'], ['nord', 'leicht']]) for (const s of [3, 8]) console.log(JSON.stringify(umbau(l, d, s)));
+console.log('OK Umrüster');

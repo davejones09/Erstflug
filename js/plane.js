@@ -17,7 +17,7 @@ const look = { holz: { rough: .82, metal: 0, base: '#ece2c6' }, stahl: { rough: 
 
 /* ---------- Rumpfform ---------- */
 export function shape(d) {
-  const L = d.len, R = d.dia / 2, small = d.seats <= 8, n = d.engCount === 1 ? .1 + .05 * d.nose : .13 + .12 * d.nose, t0 = .5 + .08 * (1 - d.tail);
+  const L = d.len, R = d.dia / 2, small = d.dia < 1.5, n = d.engCount === 1 ? .1 + .05 * d.nose : .13 + .12 * d.nose, t0 = .5 + .08 * (1 - d.tail);
   const r0 = d.engCount === 1 ? .6 - .15 * d.nose : .03;
   return s => {
     let r = R, y = 0, hump = 0;
@@ -45,12 +45,12 @@ function fuselage(d) {
 /* ---------- Lackierung ---------- */
 function paint(d, liv, primed) {
   const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  const mat = look[d.mats.rumpf], col = liv.color, col2 = liv.color2, X = m => m / d.len * W;
+  const mat = { ...look[d.mats.rumpf], ...(liv.base && { base: liv.base }) }, col = liv.color, col2 = liv.color2, X = m => m / d.len * W;
   g.fillStyle = primed ? PRIMER : mat.base; g.fillRect(0, 0, W, H);
-  const small = d.seats <= 8;
+  const small = d.dia < 1.5;
   if (!primed) {
     g.fillStyle = col; // Oberseite: Farbband auf dem Rücken
-    if (!small) { g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, W, H * .2); g.fillRect(0, H * .8, W, H * .2); }
+    if (!small && !liv.base) { g.fillStyle = '#f6f4ec'; g.fillRect(0, 0, W, H * .2); g.fillRect(0, H * .8, W, H * .2); }
     g.fillStyle = col; g.fillRect(0, 0, W * (small ? .15 : .03), H);
   }
   const side = (z, draw) => { g.save(); if (z > 0) { g.translate(W, 0); g.scale(-1, 1); } else { g.translate(0, H); g.scale(1, -1); } draw(x => z > 0 ? W - x : x); g.restore(); };
@@ -81,11 +81,12 @@ function paint(d, liv, primed) {
       for (let i = 0; i < rows; i++) { const x = x0 + i * pitch; if (x > W * .8) break; rect(x, ym - wh * 1.15, X(.36), wh, 18); g.fillStyle = glass; g.fill(); g.fillStyle = shine; rect(x + 6, ym - wh * 1.05, X(.36) - 12, 10, 5); g.fill(); }
       g.strokeStyle = 'rgba(20,30,40,.55)'; g.lineWidth = 4; rect(x0 + rows * pitch + X(.05), ym - wh * 1.5, X(.7), H * .17, 16); g.stroke();
     }
+    if (!d.seats && !primed) { g.fillStyle = liv.color; g.save(); g.translate(PX(W * .42), ym - H * .075); g.scale((W / d.len) / (H / (Math.PI * d.dia)) * .9, 1); g.font = '700 54px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.fillText('FRACHT', 0, 0); g.restore(); }
     if (d.door > 0) { g.strokeStyle = 'rgba(20,30,40,.55)'; g.lineWidth = 4; const w = X(d.door > 1 ? 1.5 : .8); rect(W * .665, ym - (d.door > 1 ? 70 : 20), w, d.door > 1 ? 150 : 84, 10); g.stroke(); }
     if (!primed) {
       g.fillStyle = mat.metal > .5 ? '#1b2a36' : '#1b2a36'; g.textAlign = 'center'; const reg = liv.reg || 'EF-001';
       g.save(); const x = PX(W * .79); g.translate(x, ym + (small ? 30 : 34)); const sx = W / d.len, sy = H / (Math.PI * d.dia); g.scale(sx / sy * .75, 1); g.font = '700 46px "Barlow Condensed", sans-serif'; g.fillStyle = '#fff'; g.fillText(reg, 0, 0); g.restore();
-      if (!small && liv.name) { g.save(); g.translate(PX(W * .38), ym - H * .1); g.scale(sx / sy * .9, 1); g.font = '700 44px "Barlow Condensed", sans-serif'; g.fillStyle = col; g.fillText(liv.name.toUpperCase().slice(0, 18), 0, 0); g.restore(); }
+      if (!small && liv.name && !liv.base) { g.save(); g.translate(PX(W * .38), ym - H * .1); g.scale(sx / sy * .9, 1); g.font = '700 44px "Barlow Condensed", sans-serif'; g.fillStyle = col; g.fillText(liv.name.toUpperCase().slice(0, 18), 0, 0); g.restore(); }
     }
   });
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -137,7 +138,7 @@ export function buildPlane(d, liv = {}) {
 
   // Flügel
   const half = d.span / 2, sw = d.sweep * Math.PI / 180, wy = { tief: -R * .72, mitte: 0, hoch: R * .98 + at(-(d.wx + .05) * d.len).hump * .92 }[d.wingPos], dih = { tief: .1, mitte: .06, hoch: .03 }[d.wingPos];
-  const wingM = skin(d.mats.fluegel, null, false, liv, liv.color), wingP = skin(d.mats.fluegel, null, true);
+  const wingM = skin(d.mats.fluegel, liv.base || null, false, liv, liv.color), wingP = skin(d.mats.fluegel, null, true);
   const wm = [];
   for (const z of [1, -1]) {
     const g = surface(halfSpan(d, z, 0, half, d.chord * 1.1, d.chord * .68, sw, dih, 1)); const w = mesh(g, wingM); w.material.side = THREE.DoubleSide; wingP.side = THREE.DoubleSide; w.position.set(-d.wx * d.len, wy, 0); parts.wings.add(w); wm.push(w);
@@ -147,7 +148,7 @@ export function buildPlane(d, liv = {}) {
     if (d.wingPos === 'hoch' && !twin) { const q = half * .48, x = -d.wx * d.len - d.chord * .35; parts.wings.add(rod(V(x, -R * .8, z * R * .6), V(x - .05, wy + Math.tan(dih) * q - .02, z * q), .035, steel()), rod(V(x - d.chord * .45, -R * .8, z * R * .6), V(x - d.chord * .4, wy + Math.tan(dih) * q - .02, z * q), .028, steel())); }
   }
   // Leitwerk
-  const S = d.span * d.chord * .92, tM = skin(d.mats.leitwerk, null, false, liv, liv.color2), finM = skin(d.mats.leitwerk, liv.color, false, liv, liv.color2), tP = skin(d.mats.leitwerk, null, true); [tM, finM, tP].forEach(m => m.side = THREE.DoubleSide);
+  const S = d.span * d.chord * .92, tM = skin(d.mats.leitwerk, liv.base || null, false, liv, liv.color2), finM = skin(d.mats.leitwerk, liv.color, false, liv, liv.color2), tP = skin(d.mats.leitwerk, null, true); [tM, finM, tP].forEach(m => m.side = THREE.DoubleSide);
   const ty = f(.93).y, tc = Math.sqrt(S * .19 / 4), th = tc * 4 / 2, tx = -d.len * .985 + tc; const tm = [];
   const add = (st, m) => { const o = mesh(surface(st), m); parts.tail.add(o); tm.push(o); o.userData.m = m; return o; };
   if (d.tailType === 'V') for (const z of [1, -1]) { const a = .72, l = th * 1.15; const n = V(0, Math.cos(a), -z * Math.sin(a)); add([0, .5, 1].map(q => ({ p: V(tx - q * tc * .35, ty + Math.sin(a) * l * q, z * Math.cos(a) * l * q), c: tc * (1.25 - .55 * q), n, t: .8 })), finM); }

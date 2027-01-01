@@ -113,7 +113,7 @@ export function computeStats(d, S) {
   const prop = E.prop / 2;
   if (n === 2 && d.span / 2 < d.dia / 2 + E.prop + .8) block.push('Flügel zu kurz für zwei Propeller');
   return { area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
-    matTotal, labor, life, noise, hour: cost100, seatKm: cost100 / (d.seats * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
+    matTotal, labor, life, noise, hour: cost100, seatKm: cost100 / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
 }
 export const fx = (v, n = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
 
@@ -135,14 +135,18 @@ export function access(r) {
 export function valueFor(seg, d, s, S) {
   const k = D.DIFF[S.diff].value * (S.market?.[seg] || 1), life = clamp(s.life, .4, 1.3);
   if (seg === 'schule') {
-    if (d.seats > 4 || d.engCount > 1) return 0;
+    if (d.seats < 2 || d.seats > 4 || d.engCount > 1) return 0;
     let v = 16200 + (d.seats - 2) * 2600; v *= .72 + .28 * life; v *= clamp(1.28 - (s.hour - 22) * .009, .6, 1.2); v *= clamp(1.25 - (s.stall - 75) * .008, .7, 1.1);
     if (d.cockpit > 0) v *= 1.07; return v * k;
   }
   if (seg === 'privat') {
-    if (d.seats > 8) return 0;
+    if (d.seats < 2 || d.seats > 8) return 0;
     let v = 13500 + Math.min(d.seats, 6) * 3600; v *= clamp(.5 + s.cruise / 430, .7, 1.6); v *= clamp(.72 + s.range / 3200, .75, 1.3); v *= .86 + d.comfort * .13;
     v *= .84 + .16 * life; if (d.cockpit > 1) v *= 1.08; return v * k;
+  }
+  if (seg === 'fracht') {
+    if (d.seats > 0 || d.cockpit < 1) return 0;
+    let v = s.freeCargo * 52 + 16000; v *= clamp(.72 + s.range / 2800, .7, 1.15); v *= clamp(.75 + s.cruise / 1200, .85, 1.1); v *= .76 + .24 * life; return v * k;
   }
   if (d.seats < 6 || d.cockpit < 1) return 0;
   let v = d.seats * 6900 + s.freeCargo * (30 + d.door * 7) + 9000;
@@ -152,14 +156,19 @@ export function valueFor(seg, d, s, S) {
 }
 
 /* ---------- Spielstand ---------- */
-export function newGame({ name, loc, diff, color, color2, seed }) {
+export function newGame({ name, loc, diff, color, color2, seed, path = 'hersteller' }) {
   seed = seed ?? (Math.random() * 2 ** 31) | 0;
   const L = D.LOCATIONS[loc];
-  return { v: 1, seed, rng: seed, day: 0, name, loc, diff, color, color2, cash: D.DIFF[diff].cash + L.grant, rep: 18,
+  const S = { v: 1, seed, rng: seed, day: 0, name, loc, diff, color, color2, cash: D.DIFF[diff].cash + L.grant, rep: 18,
     engineers: 6, workers: 10, pilot: 0, devShare: .6, tempo: 1, research: { done: {}, active: null }, models: [], orders: [], inquiries: [], stock: {}, line: [null, null, null],
     wish: {}, lost: {}, market: {}, marketEvent: null, matPrice: 1, loan: 0, investor: 0, rescues: {}, red: 0, log: [], inbox: [], nextId: 1, fleet: 0, delivered: 0, revenue: 0,
-    guide: 0, miles: {}, nextEvent: 260, hist: [], month: { in: 0, out: 0 }, last: { in: 0, out: 0 }, bestTest: 0, over: false };
+    guide: 0, miles: {}, nextEvent: 260, hist: [], month: { in: 0, out: 0 }, last: { in: 0, out: 0 }, over: false };
+  migrate(S); S.path = path;
+  if (path === 'umruester') { S.cash = Math.round(S.cash * .7); S.engineers = 5; S.docs.c9 = 1; S.frames.push({ id: S.nextId++, ref: 't:c9', cond: .78 }, { id: S.nextId++, ref: 't:c9', cond: .66 }); }
+  return S;
 }
+// Ergänzt Felder, die ältere Spielstände noch nicht haben
+export function migrate(S) { S.path ??= 'hersteller'; S.docs ??= {}; S.survey ??= null; S.frames ??= []; S.used ??= []; return S; }
 export const fresh = (profile = 'schule') => ({ name: '', winglets: false, retract: false, mats: { rumpf: 'stahl', fluegel: 'holz', leitwerk: 'holz' }, ...structuredClone(D.PROFILES[profile].d), profile, goal: { ...D.PROFILES[profile].goal } });
 
 export const wageEng = S => Math.round(950 * D.LOCATIONS[S.loc].wage), wageWork = S => Math.round(620 * D.LOCATIONS[S.loc].wage);
@@ -186,17 +195,19 @@ export function startProject(S, d) {
 }
 function rollFlaws(S, m) {
   const ids = new Set(); m.s.warns.forEach(w => { if (D.FLAWS[w.id]) ids.add(w.id); });
-  const relief = clamp(S.models.filter(x => x.phase === 'serie').length * .05, 0, .12);
+  const relief = clamp(S.models.filter(x => x.phase === 'serie').length * .05 + (m.kit ? .08 : 0), 0, .12);
   for (const k of ['kuehlung', 'flattern', 'trudeln', 'bremsen', 'blendung', 'undicht', 'vereisung']) if (rnd(S) < .27 - relief + (k === 'flattern' && m.d.tailType !== 'std' ? .1 : 0)) ids.add(k);
-  m.flaws = [...ids];
+  m.flaws = [...ids].filter(f => testsOf(m).includes(D.FLAWS[f].test));
 }
+export const testsOf = m => m.kit ? D.KITS[m.kit].tests : Object.keys(D.TESTS);
+export const testName = (m, id) => m.kit && id === 'erstflug' ? 'Erprobungsflug' : D.TESTS[id].name;
 export function canTest(S, m, id) {
   const T = D.TESTS[id];
   if (m.phase !== 'test') return 'Kein Prototyp bereit';
   if (m.tests[id] === 'ok') return 'Schon bestanden';
   if (m.job) return 'Prototyp ist unterwegs';
   if (m.fix > 0) return 'Mangel wird gerade behoben';
-  if (id !== 'erstflug' && m.tests.erstflug !== 'ok') return 'Erst der Erstflug';
+  if (id !== 'erstflug' && m.tests.erstflug !== 'ok') return 'Erst der ' + testName(m, 'erstflug');
   if (T.cockpit && m.d.cockpit < T.cockpit) return 'Braucht ein Instrumenten-Cockpit';
   return null;
 }
@@ -234,11 +245,11 @@ function finishTest(S, m) {
     r.result = 'flaw'; r.text = `Gefunden: ${seen.map(f => D.FLAWS[f].name).join(', ')}. Dein Team behebt das, danach wird der Test wiederholt.`;
   } else {
     m.tests[id] = 'ok'; bonus(S, 12); r.result = 'ok';
-    r.text = { erstflug: `${m.name} fliegt! Die Belegschaft jubelt am Zaun.`, stall: 'Die Nase senkt sich sanft, das Flugzeug fängt sich von selbst.', abbruch: `Vollbremsung geschafft. Bestätigte Landebahnlänge: ${fx(m.s.runway)} m.`, nacht: 'Sauber gelandet, die Instrumente sind gut ablesbar.', regen: `Alles dicht. Auf nasser Bahn braucht ${m.name} ${fx(m.s.runway * 1.15)} m.`, schnee: `Kein Eis am Vergaser. Auf Schnee braucht ${m.name} ${fx(m.s.runway * 1.4)} m.` }[id];
+    r.text = { erstflug: m.kit ? `${m.name} fliegt sauber. Der Umbau hält, was die Pläne versprechen.` : `${m.name} fliegt! Die Belegschaft jubelt am Zaun.`, stall: 'Die Nase senkt sich sanft, das Flugzeug fängt sich von selbst.', abbruch: `Vollbremsung geschafft. Bestätigte Landebahnlänge: ${fx(m.s.runway)} m.`, nacht: 'Sauber gelandet, die Instrumente sind gut ablesbar.', regen: `Alles dicht. Auf nasser Bahn braucht ${m.name} ${fx(m.s.runway * 1.15)} m.`, schnee: `Kein Eis am Vergaser. Auf Schnee braucht ${m.name} ${fx(m.s.runway * 1.4)} m.` }[id];
   }
-  S.inbox.push(r); log(S, `${m.name}: ${T.name} ${r.result === 'ok' ? 'bestanden' : 'mit Mangel'}.`, r.result === 'ok' ? 'good' : 'bad');
-  if (id === 'erstflug' && r.result === 'ok') { S.rep = clamp(S.rep + 2, 0, 100); mile(S, 'erstflug', `Dein erstes eigenes Flugzeug ist in der Luft: ${m.name}.`); if (S.guide < 4) S.guide = 4; }
-  if (Object.keys(D.TESTS).every(k => m.tests[k] === 'ok')) { m.phase = 'cert'; m.p = 0; m.at = 'home'; log(S, `${m.name}: Alle Tests bestanden. Die Behörde prüft.`); }
+  S.inbox.push(r); log(S, `${m.name}: ${testName(m, id)} ${r.result === 'ok' ? 'bestanden' : 'mit Mangel'}.`, r.result === 'ok' ? 'good' : 'bad');
+  if (id === 'erstflug' && r.result === 'ok') { S.rep = clamp(S.rep + 2, 0, 100); if (m.kit) mile(S, 'kit', `Dein erster Umbau ist in der Luft: ${m.name}.`); else mile(S, 'erstflug', `Dein erstes eigenes Flugzeug ist in der Luft: ${m.name}.`); if (S.guide < 4) S.guide = 4; }
+  if (testsOf(m).every(k => m.tests[k] === 'ok')) { m.phase = 'cert'; m.p = 0; m.at = 'home'; log(S, `${m.name}: Alle Tests bestanden. Die Behörde prüft.`); }
 }
 function bonus(S, x) { if (S.research.active) S.research.active.p += x; else S.research.bank = (S.research.bank || 0) + x; }
 
@@ -254,45 +265,48 @@ export const learn = m => Math.max(.58, Math.pow(.9, Math.log2(1 + m.built)));
 export const unitLabor = m => m.s.labor * learn(m);
 export const unitCost = (S, m) => Math.round(m.s.matTotal * S.matPrice);
 export const fullCost = (S, m) => Math.round(unitCost(S, m) + unitLabor(m) * wageWork(S) / 30);
-const inLine = (S, mid) => S.line.filter(u => u && u.mid === mid).length;
+const inLine = (S, mid, job) => S.line.filter(u => u && u.mid === mid && !!u.job === !!job).length;
+// Nächste Arbeit: {mid, job}. job = Kunde bringt sein eigenes Flugzeug zum Umbau.
 function demandOf(S) {
-  const need = {};
-  for (const o of S.orders) need[o.mid] = (need[o.mid] || 0) + o.qty - o.done;
-  for (const o of S.orders) if (need[o.mid] - inLine(S, o.mid) > 0) return o.mid;
-  for (const [mid, n] of Object.entries(S.wish)) if (n > (S.stock[mid] || 0) + inLine(S, +mid) - (need[mid] || 0)) return +mid;
+  const need = {}, key = o => o.mid + (o.job ? 'j' : ''), can = (mid, job) => { const m = model(S, mid); return !m.kit || job || S.frames.some(f => f.ref === m.ref); };
+  for (const o of S.orders) need[key(o)] = (need[key(o)] || 0) + o.qty - o.done; S.noFrame = null;
+  for (const o of S.orders) if (need[key(o)] - inLine(S, o.mid, o.job) > 0) { if (can(o.mid, o.job)) return { mid: o.mid, job: !!o.job }; S.noFrame = o.mid; }
+  for (const [mid, n] of Object.entries(S.wish)) if (n > (S.stock[mid] || 0) + inLine(S, +mid) - (need[mid] || 0)) { if (can(+mid)) return { mid: +mid, job: false }; S.noFrame ??= +mid; }
   return null;
 }
-function deliver(S, m, q) {
-  const o = S.orders.find(o => o.mid === m.id && o.done < o.qty); if (!o) { S.stock[m.id] = (S.stock[m.id] || 0) + 1; return; }
+function takeFrame(S, ref) { const i = S.frames.reduce((b, f, k) => f.ref === ref && (b < 0 || f.cond > S.frames[b].cond) ? k : b, -1); return i < 0 ? null : S.frames.splice(i, 1)[0]; }
+function deliver(S, m, q, job = false) {
+  const o = S.orders.find(o => o.mid === m.id && !!o.job === !!job && o.done < o.qty); if (!o) { S.stock[m.id] = (S.stock[m.id] || 0) + 1; return; }
   o.done++; const late = S.day > o.due, take = Math.round(o.price * .7 * (late ? .92 : 1)) ;
   const net = Math.round(take * (1 - S.investor)); earn(S, net); S.revenue += o.price; S.delivered++; m.sold++; m.q = m.q ? lerp(m.q, q, .25) : q;
   S.rep = clamp(S.rep + (late ? -1.5 : .3), 0, 100);
   if (o.done === o.qty) { S.orders = S.orders.filter(x => x !== o); say(S, { type: 'note', kind: late ? 'bad' : 'good', t: `${o.cust} hat ${o.qty > 1 ? 'alle ' + o.qty + ' Flugzeuge' : m.name} erhalten${late ? ', aber zu spät (8 % Abzug)' : ''}.` }); }
   if (S.guide < 7) S.guide = 7;
+  if (job) S.jobs = (S.jobs || 0) + 1;
   mile(S, 'sale', `Erste Auslieferung: ${m.name} geht an ${o.cust}.`);
   if (S.delivered >= 10) mile(S, 'ten', 'Zehn Flugzeuge ausgeliefert. Aus der Werkstatt ist ein Werk geworden.');
   if (S.delivered >= 50) mile(S, 'fifty', 'Fünfzig Flugzeuge ausgeliefert!');
   if (S.revenue >= 1e6) mile(S, 'mio', 'Eine Million Kronen Umsatz.');
-  if (m.d.seats >= 9) mile(S, 'airline', `${m.name} fliegt im Liniendienst. Du baust jetzt für Airlines.`);
+  if (!m.kit && m.d.seats >= 9) mile(S, 'airline', `${m.name} fliegt im Liniendienst. Du baust jetzt für Airlines.`);
 }
 function work(S) {
   const T = D.TEMPO[S.tempo]; let cap = S.workers * T.speed;
   const proto = S.models.find(m => m.phase === 'proto');
   const units = S.line.filter(Boolean);
   if (proto) {
-    if (!proto.paid) { const c = protoCost(proto.s); if (S.cash >= c) { pay(S, c); proto.paid = true; proto.halt = false; } else proto.halt = true; }
-    if (proto.paid) { const share = units.length ? .5 : 1; proto.p += cap * share / (proto.s.labor * 1.25); cap *= 1 - share; 
+    if (!proto.paid) { const c = protoCostOf(S, proto); if (S.cash >= c) { pay(S, c); if (proto.kit) takeFrame(S, proto.ref); proto.paid = true; proto.halt = false; } else proto.halt = true; }
+    if (proto.paid) { const share = units.length ? .5 : 1; proto.p += cap * share / (proto.s.labor * (proto.kit ? 1.1 : 1.25)); cap *= 1 - share; 
       if (proto.p >= 1) { proto.p = 1; proto.phase = 'test'; if (!proto.tests.erstflug) rollFlaws(S, proto); if (S.guide < 3) S.guide = 3; say(S, { type: 'rollout', stop: 1, mid: proto.id, kind: 'good', title: 'Rollout', t: `${proto.name} rollt aus der Halle. Zeit für den Erstflug.` }); } }
   }
   for (let i = 2; i >= 0; i--) {
     const u = S.line[i]; if (!u) continue; const m = model(S, u.mid), end = (i + 1) / 3;
-    u.p = Math.min(end, u.p + cap / Math.max(1, units.length) / unitLabor(m));
+    u.p = Math.min(end, u.p + cap / Math.max(1, units.length) / (unitLabor(m) * (1 + (1 - (u.cond ?? .8)) * (m.kit ? .5 : 0))));
     if (u.p >= end - 1e-9) {
-      if (i === 2) { S.line[2] = null; m.built++; deliver(S, m, clamp(T.q + rnd(S) * .05, 0, 1)); }
+      if (i === 2) { S.line[2] = null; m.built++; deliver(S, m, clamp(T.q + rnd(S) * .05, 0, 1), u.job); }
       else if (!S.line[i + 1]) { S.line[i + 1] = u; S.line[i] = null; }
     }
   }
-  if (!S.line[0]) { const mid = demandOf(S); if (mid != null) { const m = model(S, mid), c = unitCost(S, m); if (S.cash >= c) { pay(S, c); S.line[0] = { mid, p: 0, n: S.nextId++ }; S.stall = false; } else S.stall = true; } else S.stall = false; }
+  if (!S.line[0]) { const w = demandOf(S); if (w) { const { mid, job } = w, m = model(S, mid), fr = m.kit && !job ? S.frames.filter(f => f.ref === m.ref).sort((a, b) => b.cond - a.cond)[0] : null, c = unitCost(S, m) + (fr ? repair(S, fr) : 0); if (S.cash >= c) { pay(S, c); if (fr) takeFrame(S, m.ref); S.line[0] = { mid, job, p: 0, n: S.nextId++, cond: fr ? fr.cond : .8 }; S.stall = false; } else S.stall = true; } else S.stall = false; }
 }
 
 /* ---------- Markt ---------- */
@@ -304,7 +318,7 @@ function inquire(S) {
     const p = G.perYear / 365 * D.DIFF[S.diff].demand * (.62 + S.rep / 80) * (S.market[seg] || 1);
     if (rnd(S) > p) continue;
     const field = Math.round(lerp(G.runway[0], G.runway[1], Math.pow(rnd(S), 1.25)) / 10) * 10;
-    const opts = live.map(m => ({ m, v: valueFor(seg, m.d, m.s, S) * ageFactor(S, m), c: fullCost(S, m) })).filter(o => o.v > 0);
+    const opts = live.map(m => ({ m, v: valueFor(seg, m.d, m.s, S) * ageFactor(S, m) * (m.kit ? used(m.d) : 1), c: fullCost(S, m) + (m.kit ? base(S, m.ref).frame : 0) })).filter(o => o.v > 0);
     if (!opts.length) continue;
     const ok = opts.filter(o => o.m.s.runway <= field);
     if (!ok.length) { const m = opts[0].m; S.lost[m.id] = (S.lost[m.id] || 0) + 1; continue; }
@@ -316,14 +330,15 @@ function inquire(S) {
     S.inbox.push({ type: 'inquiry', t: `Neue Anfrage: ${qty} × ${o.m.name}` });
   }
 }
+export const used = d => d.seats && d.seats <= 4 ? .62 : .46; // umgebaute Gebrauchte bringen weniger als neue Flugzeuge
 export const leadTime = (S, mid, qty) => { const m = model(S, mid); const q = S.orders.reduce((a, o) => a + (o.qty - o.done) * model(S, o.mid).s.labor, 0); return Math.round((40 + (q + qty * m.s.labor) / Math.max(3, S.workers) * 1.5)); };
 export function bid(S, iq, price) {
   if (price <= iq.will) {
     const dep = Math.round(price * iq.qty * .3 * (1 - S.investor)); earn(S, dep);
-    const o = { id: S.nextId++, cust: iq.cust, seg: iq.seg, mid: iq.mid, qty: iq.qty, done: 0, price, due: S.day + leadTime(S, iq.mid, iq.qty) };
-    S.orders.push(o); S.inquiries = S.inquiries.filter(x => x !== iq); const m = model(S, iq.mid); m.price = price; if (S.guide < 6) S.guide = 6;
-    log(S, `Vertrag mit ${iq.cust}: ${iq.qty} × ${m.name} zu je ${fx(price)} Kr.`, 'good');
-    while (S.stock[m.id] > 0 && S.orders.includes(o)) { S.stock[m.id]--; deliver(S, m, m.q || .9); }
+    const o = { id: S.nextId++, cust: iq.cust, seg: iq.seg, mid: iq.mid, job: iq.job, qty: iq.qty, done: 0, price, due: S.day + leadTime(S, iq.mid, iq.qty) };
+    S.orders.push(o); S.inquiries = S.inquiries.filter(x => x !== iq); const m = model(S, iq.mid); if (!iq.job) m.price = price; else m.price ||= price; if (S.guide < 6) S.guide = 6;
+    log(S, `Vertrag mit ${iq.cust}: ${iq.job ? 'Umbau ' : ''}${iq.qty} × ${m.name} zu je ${fx(price)} Kr.`, 'good');
+    while (!iq.job && S.stock[m.id] > 0 && S.orders.includes(o)) { S.stock[m.id]--; deliver(S, m, m.q || .9); }
     return { r: 'yes', dep };
   }
   const over = price / iq.will; iq.pat -= over > 1.2 ? 2 : 1;
@@ -370,8 +385,9 @@ export function tick(S) {
   const jobs = dev.length + fix.length, share = jobs ? (S.research.active ? S.devShare : 1) : 0;
   for (const m of fix) { m.fix -= eng * share / jobs; if (m.fix <= 0) { m.fix = 0; say(S, { type: 'note', kind: 'good', t: `${m.name}: Mangel behoben, der Test kann wiederholt werden.` }); } }
   for (const m of dev) { m.p += eng * share / jobs / m.effort; if (m.p >= 1) { m.phase = 'proto'; m.p = 0; say(S, { type: 'note', kind: 'good', t: `${m.name}: Pläne fertig, der Prototyp wird gebaut.` }); } }
-  const A = S.research.active;
-  if (A) { A.p += eng * (jobs ? 1 - share : 1);
+  const A = S.research.active; let rest = eng * (jobs ? 1 - share : 1);
+  if (S.survey) { const k = A ? .5 : jobs && !S.research.active ? 0 : 1, x = jobs && !A ? eng * .35 : rest * k; S.survey.p += x; rest -= x; if (S.survey.p >= S.survey.need) { const n = D.TYPES[S.survey.t].name; S.docs[S.survey.t] = 1; S.survey = null; say(S, { type: 'note', kind: 'good', t: `${n} ist vermessen. Du kannst jetzt Umbausätze dafür entwickeln.` }); } }
+  if (A) { A.p += Math.max(0, rest);
     if (!A.rolled && A.p > A.need * .6) { A.rolled = true; if (rnd(S) < .22) { A.need = Math.round(A.need * 1.25); say(S, { type: 'note', kind: 'bad', t: `${D.RESEARCH[A.id].name}: Rückschlag, die Forschung dauert länger.` }); } }
     if (A.p >= A.need) { S.research.done[A.id] = Math.floor(S.day); S.research.active = null; say(S, { type: 'msg', stop: 1, kind: 'good', title: 'Forschung abgeschlossen', t: `${D.RESEARCH[A.id].name}: ${D.RESEARCH[A.id].text}` }); } }
   work(S);
@@ -385,10 +401,67 @@ export function tick(S) {
     if (m.phase === 'cert' && !m.job) { m.p += 1 / 12; if (m.p >= 1) { m.phase = 'serie'; m.p = 0; m.cert = S.day; if (S.guide < 5) S.guide = 5; say(S, { type: 'msg', stop: 1, kind: 'good', title: 'Zulassung erteilt', t: `${m.name} darf verkauft werden. Auf ${Math.round(access(m.s.runway) * 100)} % aller Plätze kann es landen.` }); mile(S, 'cert', `${m.name} hat als erstes Muster die Zulassung.`); } }
   }
   const before = S.inquiries.length; S.inquiries = S.inquiries.filter(i => i.until > S.day); if (S.inquiries.length < before) log(S, 'Eine Anfrage ist abgelaufen.');
-  inquire(S);
+  inquire(S); jobsAndUsed(S);
   if (S.marketEvent && S.day > S.marketEvent.until) { S.marketEvent = null; S.market = {}; S.matPrice = 1; say(S, { type: 'note', t: 'Der Markt hat sich wieder beruhigt.' }); }
   if (S.day > S.nextEvent) { const e = pick(S, EVENTS); S.market = { ...(e.m || {}) }; S.matPrice = e.mat || 1; S.marketEvent = { t: e.t, k: e.k, until: S.day + e.days }; S.nextEvent = S.day + e.days + 120 + rnd(S) * 300; say(S, { type: 'msg', stop: 1, kind: e.k, title: 'Schlagzeile', t: e.t }); }
   if (monthOf(S.day) !== m0) monthly(S);
   if (S.cash < 0) { S.red++; if (S.red === 1) say(S, { type: 'note', kind: 'bad', t: 'Dein Konto ist im Minus. Die Bank gibt dir 45 Tage.' }); if (S.red >= 45) { S.red = 30; say(S, { type: 'broke', stop: 1, kind: 'bad' }); } } else S.red = 0;
 }
 export function giveUp(S) { S.over = true; }
+
+/* ---------- Umrüstbetrieb ---------- */
+// ref: 't:c9' = fremdes Muster, 'm:12' = eigenes Muster
+export function base(S, ref) {
+  const id = ref.slice(2); if (ref[0] === 't') return D.TYPES[id];
+  const m = model(S, +id); return { name: m.name, own: 1, d: m.d, frame: Math.round((m.price || m.s.matTotal * 1.6) * .38 / 100) * 100, kits: m.d.seats >= 6 ? ['technik', 'fracht'] : ['technik'] };
+}
+export const hasDocs = (S, ref) => ref[0] === 'm' || !!S.docs[ref.slice(2)];
+const NEXT = { k4: 'k6', k6: 'r9', r9: 'r9' };
+export function kitDesign(S, ref, kit) {
+  const b = base(S, ref), d = structuredClone(b.d), nav = has(S, 'funknav') ? 2 : 1;
+  d.cockpit = Math.max(d.cockpit, 1);
+  if (kit === 'zivil') { d.seats = b.seats; d.comfort = b.seats > 4 ? 1 : 0; d.cargo = Math.min(d.cargo, b.seats > 4 ? 420 : 20); }
+  if (kit === 'technik') { if (d.engCount === 2 || d.engine === 'k4') d.engine = NEXT[d.engine]; d.cockpit = Math.max(d.cockpit, nav); d.comfort = Math.max(d.comfort, 1); }
+  if (kit === 'fracht') { const load = d.seats * 95 + d.cargo; d.seats = 0; d.comfort = 0; d.door = 2; d.cargo = 9999; d.cargo = Math.min(computeStats(d, S).cargoMax, Math.round(load * 1.15)); }
+  d.wx = autoBalance(d, S); d.name = ''; return d;
+}
+export const kitWorks = (S, ref, kit) => { const a = base(S, ref).d, b = kitDesign(S, ref, kit); return ['seats', 'engine', 'cockpit', 'comfort', 'door'].some(k => a[k] !== b[k]); };
+export function kitStats(S, ref, kit) {
+  const b = base(S, ref), d = kitDesign(S, ref, kit), s = computeStats(d, S), E = D.ENGINES[d.engine], n = d.engCount, cp = D.COCKPIT[d.cockpit].cost; let mat, lab;
+  if (kit === 'zivil') { mat = 1200 + d.seats * (d.seats > 4 ? 1100 : 420) + cp; lab = 34 + d.seats * 6; }
+  else if (kit === 'fracht') { mat = 4200 + b.d.seats * 450 + s.freeCargo * 4 + (b.d.cockpit < 1 ? cp : 400); lab = 70 + s.freeCargo * .035; }
+  else { mat = (d.engine !== b.d.engine ? n * E.price * .5 : n * 900) + (d.cockpit !== b.d.cockpit ? cp : 0) + d.seats * 210 + 500; lab = 30 + n * 20 + d.seats * 2; }
+  s.matTotal = Math.round(mat); s.labor = Math.round(lab * (has(S, 'lehrenbau') ? .85 : 1)); s.warns = s.warns.filter(w => w.id !== 'cargo'); s.block = [];
+  return { d, s, effort: Math.round(45 + lab * .95) };
+}
+export const kitCost = e => e * 55;
+export const repair = (S, f) => Math.round(base(S, f.ref).frame * (1 - f.cond) * .45);
+export function protoCostOf(S, m) { if (!m.kit) return protoCost(m.s); return Math.round(m.s.matTotal * 1.3 + (S.frames.some(f => f.ref === m.ref) ? 0 : base(S, m.ref).frame * 1.15)); }
+export function startKit(S, ref, kit) {
+  if (!hasDocs(S, ref)) return 'Dir fehlen die Unterlagen.'; if (S.models.some(m => m.ref === ref && m.kit === kit && !m.retired)) return 'Diesen Umbausatz hast du schon.';
+  if (S.models.filter(m => m.phase === 'dev' || m.phase === 'proto').length >= 2) return 'Mehr als zwei neue Projekte schafft dein Team nicht.';
+  const k = kitStats(S, ref, kit), c = kitCost(k.effort); if (S.cash < c) return 'Dafür fehlt Geld.'; pay(S, c);
+  const m = { id: S.nextId++, name: `${base(S, ref).name} ${D.KITS[kit].short}`, kit, ref, d: k.d, s: k.s, phase: 'dev', p: 0, effort: k.effort, tests: {}, flaws: [], found: [], job: null, at: 'home', fix: 0, built: 0, sold: 0, price: 0 };
+  S.models.push(m); log(S, `${m.name}: Umbausatz in Entwicklung.`); if (S.guide < 2) S.guide = 2; return null;
+}
+export function buyLicense(S, t) { const T = D.TYPES[t]; if (S.cash < T.license) return 'Dafür fehlt Geld.'; pay(S, T.license); S.docs[t] = 1; if (S.survey?.t === t) S.survey = null; log(S, `Unterlagen für ${T.name} gekauft.`); return null; }
+export function startSurvey(S, t) { if (S.survey) return 'Dein Team vermisst schon ein Flugzeug.'; S.survey = { t, p: 0, need: D.TYPES[t].survey }; return null; }
+export function buyFrame(S, id) { const u = S.used.find(x => x.id === id); if (!u) return 'Schon weg.'; if (S.cash < u.price) return 'Dafür fehlt Geld.'; if (S.frames.length >= 8) return 'Dein Hof ist voll.'; pay(S, u.price); S.used = S.used.filter(x => x !== u); S.frames.push({ id: u.id, ref: u.ref, cond: u.cond }); log(S, `${base(S, u.ref).name} gebraucht gekauft.`); return null; }
+export function sellFrame(S, id) { const f = S.frames.find(x => x.id === id); if (!f) return; S.frames = S.frames.filter(x => x !== f); earn(S, Math.round(base(S, f.ref).frame * f.cond * .6)); }
+// Was ein Kunde zahlt, der sein eigenes Flugzeug umbauen lässt
+export function jobValue(S, m) {
+  const b = base(S, m.ref), bs = computeStats(b.d, S), best = (d, s) => Math.max(0, ...Object.keys(D.SEGMENTS).map(k => valueFor(k, d, s, S))), c = fullCost(S, m);
+  return clamp(c + (best(m.d, m.s) - best(b.d, bs)) * .2, c * 1.22, c * 1.7) * D.DIFF[S.diff].value;
+}
+export const saleValue = (S, m) => Math.max(0, ...Object.keys(D.SEGMENTS).map(k => valueFor(k, m.d, m.s, S))) * used(m.d);
+export function jobsAndUsed(S) {
+  for (const m of S.models) if (m.kit && m.phase === 'serie' && !m.retired && S.inquiries.length < 8 && rnd(S) < 7 / 365 * D.DIFF[S.diff].demand * (.62 + S.rep / 80)) {
+    const v = jobValue(S, m), seg = Object.keys(D.SEGMENTS).sort((a, b) => valueFor(b, m.d, m.s, S) - valueFor(a, m.d, m.s, S))[0], qty = rnd(S) < .65 ? 1 : 2 + Math.floor(rnd(S) * 2);
+    S.inquiries.push({ id: S.nextId++, seg, job: true, cust: pick(S, D.NAMES[seg]), mid: m.id, qty, will: Math.round(v * (.92 + rnd(S) * .2) / 100) * 100, guess: Math.round(v * (.95 + rnd(S) * .1) / 100) * 100, pat: 3, until: S.day + 50 }); S.inbox.push({ type: 'inquiry', t: `Neuer Umbauauftrag: ${qty} × ${m.name}` });
+  }
+  S.used = S.used.filter(u => u.until > S.day && (u.ref[0] === 't' || model(S, +u.ref.slice(2))));
+  if (S.used.length < 6 && rnd(S) < (S.used.length < 3 ? .14 : .05)) {
+    const own = S.models.filter(m => !m.kit && m.cert && S.day - m.cert > 500 && m.sold > 4).map(m => 'm:' + m.id), ref = pick(S, [...Object.keys(D.TYPES).map(t => 't:' + t), 't:c9', ...own]), cond = Math.round((.42 + rnd(S) * .5) * 100) / 100;
+    S.used.push({ id: S.nextId++, ref, cond, price: Math.round(base(S, ref).frame * (.35 + .8 * cond) * (.88 + rnd(S) * .26) / 100) * 100, until: S.day + 30 + Math.floor(rnd(S) * 45) });
+  }
+}
