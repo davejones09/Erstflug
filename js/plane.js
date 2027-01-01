@@ -15,7 +15,7 @@ const exhaust = () => std('exhaust', { color: 0x5d5148, roughness: .55, metalnes
 const frameM = () => std('frame', { color: 0xc9a46a, roughness: .8 });
 const frameS = () => std('frameS', { color: 0x8c979c, roughness: .5, metalness: .6 });
 const disk = new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false });
-const look = { holz: { rough: .7, metal: 0, base: '#efe7d0' }, stahl: { rough: .48, metal: .08, base: '#eceeea' }, alu: { rough: .3, metal: .72, base: '#e3e8ea' }, titan: { rough: .36, metal: .8, base: '#cfc9be' } };
+const look = { holz: { rough: .7, metal: 0, base: '#efe7d0' }, stahl: { rough: .48, metal: .08, base: '#eceeea' }, alu: { rough: .3, metal: .72, base: '#e3e8ea' }, titan: { rough: .36, metal: .8, base: '#cfc9be' }, cfk: { rough: .22, metal: .04, base: '#f4f5f4' } };
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; return o; };
 
 // Glatte Kurve durch Stützpunkte ohne Überschwingen
@@ -59,11 +59,11 @@ export function form(d) {
     mid = curve([[0, dr], [ln * .6, -R * .1], [ln, 0], [t0, 0], [L, end + R * .2]]);
     pow = curve([[0, 2], [ln * .6, 2.15], [ln * 1.2, boxy ? 3.1 : 2.1], [t0, boxy ? 3.1 : 2.1], [L, 2]]); tum = () => 0;
   }
-  F.big = !small && R >= 1.5; F.floor = -R * (small ? .8 : .7);
+  F.big = !small && (R >= 1.5 || !!d.delta); F.floor = -R * (small ? .8 : .7);
   if (F.big) { // Große Rümpfe: Cockpit und Fenster behalten ihre echte Größe
-    const n = d.nose, ln = F.nose = R * lerp(2.05, 2.9, n), t0 = L * lerp(.6, .67, d.tail), dr = -R * .28, hump = F.hump = !!d.buckel && R >= 2.4, boxy = d.wingPos === 'hoch'; F.floor = R < 2.4 ? -R * .2 : -R * .08; const fl = F.floor + (hump ? 2.5 : 0), yb = F.yb = fl + .95, yt = F.yt = Math.min(yb + .8, hump ? 99 : R * .86), hT = hump ? yt + .4 : R;
-    F.ws0 = ln * (hump ? .66 : .36); F.ws1 = F.ws0 + (yt - yb) * lerp(.95, 1.45, n); F.ws2 = F.ws1 + 1.1; F.cs = hump ? ln * .62 : F.ws2 + .25; F.cut = hump ? ln * .5 : 0; const he = F.humpEnd = L * .27, tl = [[t0, R], [lerp(t0, L, .55), R * (.8 + .12 * d.tail)], [L, end + R * .22]];
-    top = curve(hump ? [[0, dr + .03], [R * .04, dr + R * .24], [ln * .13, dr + R * .6], [ln * .4, R * .7], [F.ws0, yb], [F.ws1, yt], [F.ws1 + 1.7, hT], [he - R, hT], [he + R * 1.6, R], ...tl] : [[0, dr + .03], [R * .04, dr + R * .2], [ln * .13, Math.min(dr + R * .42, yb - R * .1)], [F.ws0, yb], [F.ws1, yt], [F.ws1 + R * .85, R], ...tl]);
+    const n = d.nose, sst = !!d.delta, dd = F.dd = !!d.doppel && R >= 3, ln = F.nose = R * (sst ? lerp(3.6, 6.4, n) : lerp(2.05, 2.9, n)), t0 = L * lerp(.6, .67, d.tail), dr = -R * (sst ? .42 : .28), hump = F.hump = !dd && !sst && !!d.buckel && R >= 2.4, boxy = d.wingPos === 'hoch'; F.floor = dd ? -R * .36 : R < 2.4 ? -R * .2 : -R * .08; const fl = F.floor + (hump ? 2.5 : dd ? 1.25 : 0), yb = F.yb = fl + .95, yt = F.yt = Math.min(yb + .8, hump || dd ? 99 : R * .86), hT = hump ? yt + .4 : dd ? R * 1.36 : R;
+    F.ws0 = ln * (hump ? .66 : sst ? .6 : .36); F.ws1 = F.ws0 + (yt - yb) * lerp(.95, 1.45, n); F.ws2 = F.ws1 + 1.1; F.cs = hump ? ln * .62 : F.ws2 + .25; F.cut = hump ? ln * .5 : 0; const he = F.humpEnd = L * .27, tl = [[t0, R], [lerp(t0, L, .55), R * (.8 + .12 * d.tail)], [L, end + R * .22]];
+    top = curve(dd ? [[0, dr + .03], [R * .04, dr + R * .24], [ln * .13, dr + R * .52], [F.ws0, yb], [F.ws1, yt], [F.ws1 + R * 1.15, hT], [t0, hT], [lerp(t0, L, .55), R * (.94 + .12 * d.tail)], [L, end + R * .22]] : hump ? [[0, dr + .03], [R * .04, dr + R * .24], [ln * .13, dr + R * .6], [ln * .4, R * .7], [F.ws0, yb], [F.ws1, yt], [F.ws1 + 1.7, hT], [he - R, hT], [he + R * 1.6, R], ...tl] : [[0, dr + .03], [R * .04, dr + R * .2], [ln * .13, Math.min(dr + R * .42, yb - R * .1)], [F.ws0, yb], [F.ws1, yt], [F.ws1 + R * .85, R], ...tl]);
     bot = curve([[0, dr - .03], [R * .04, dr - R * .2], [ln * .13, dr - R * .38], [ln * .45, -R * .86], [ln * .95, -R], [t0, -R], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .04]]);
     wid = curve([[0, .03], [R * .04, R * .25], [ln * .13, R * .47], [ln * .36, R * .74], [ln * .62, R * .92], [ln * .95, R], [t0, R], [lerp(t0, L, .5), R * .64], [L, R * .05]]);
     mid = curve([[0, dr], [ln * .5, -R * .1], [ln * .95, 0], [t0, 0], [L, end + R * .13]]); pow = curve([[0, 2], [ln, boxy ? 2.6 : 2.04], [t0, boxy ? 2.6 : 2.04], [L, 2]]);
@@ -150,8 +150,8 @@ function paint(d, liv, primed, F) {
         if (d.shield === 'maske' && !primed) fill([[a - .12, 9], [b + .15, 9], [b + 1.25, yt + .05], [b + 1.45, yb - .05], [a + .1, yb - .16]], '#14181b', .25, .1);
         const lo = F.v(a + .14, yb - .02), l2 = F.v(b + .1, yb + .02); if (one) pn([0, lo], [0, l2], a + .06, b + .02); else { pn([.003, lo * .5], [.004, l2 * .5], a + .06, b - .02); pn([lo * .56, lo], [l2 * .54, l2], a + .08, b + .04); }
         glass([[b + .13, yb + .02], [b + .13, yt - .08], [b + .62, yt - .1], [b + .72, yb + .04]]); glass([[b + .8, yb + .06], [b + .74, yt - .12], [b + 1.08, yt - .2], [b + 1.16, yb + .12]]);
-        const [ww, hh, rr] = { rect: [.28, .36, .07], rund: [.3, .3, .148], oval: [.24, .38, .118], panorama: [.36, .44, .1], modern: [.27, .39, .115], dimm: [.3, .5, .14] }[win], dz = F.doors, free = x => !dz.some(k => x + ww > k - .18 && x < k + F.dw + .12); if (d.seats) for (let x = F.cs + .3; x < F.cabEnd - .4; x += .53) if (free(x)) glass(round(x, F.winY - hh / 2, ww, hh, rr)); if (F.hump) for (let x = F.ws1 + 2; x < F.humpEnd - R * .9; x += .53) glass(round(x, F.floor + 2.5 + .98 - hh / 2, ww, hh, rr));
-        const bm = d.door === 2 || d.door === 5 ? dz.slice(0, 1) : dz; for (const k of d.seats ? dz : bm) { line(round(k, F.floor, F.dw, 1.88, .12), 3); glass(round(k + F.dw / 2 - .1, F.winY, .2, .2, .06)); } if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .1), 3);
+        const [ww, hh, rr] = { rect: [.28, .36, .07], rund: [.3, .3, .148], oval: [.24, .38, .118], panorama: [.36, .44, .1], modern: [.27, .39, .115], dimm: [.3, .5, .14] }[win], dz = F.doors, free = x => !dz.some(k => x + ww > k - .18 && x < k + F.dw + .12); if (d.seats) for (let x = F.cs + .3; x < F.cabEnd - .4; x += .53) if (free(x)) glass(round(x, F.winY - hh / 2, ww, hh, rr)); if (F.hump || (F.dd && d.seats)) for (let x = F.ws1 + (F.dd ? R * 1.1 : 2); x < (F.dd ? F.cabEnd - 1 : F.humpEnd - R * .9); x += .53) if (F.hump || free(x)) glass(round(x, F.floor + 2.5 + .98 - hh / 2, ww, hh, rr));
+        const bm = d.door === 2 || d.door === 5 ? dz.slice(0, 1) : dz; if (F.dd) for (const k of dz) if (k > F.ws1 + R) line(round(k, F.floor + 2.5, F.dw, 1.88, .12), 3); for (const k of d.seats ? dz : bm) { line(round(k, F.floor, F.dw, 1.88, .12), 3); glass(round(k + F.dw / 2 - .1, F.winY, .2, .2, .06)); } if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .1), 3);
         if (F.ramp) line([[F.ramp[0], -9], [F.ramp[1], -9], [F.ramp[1], F.at(F.ramp[1]).b + R * .16], [F.ramp[0], -R * .72]], 3); if (d.door === 5) { g.beginPath(); g.moveTo(X(F.cut), 0); g.lineTo(X(F.cut), H / 2); g.lineWidth = 3.5; g.strokeStyle = 'rgba(15,22,28,.75)'; g.stroke(); } if (d.seats > 90) for (const k of [0, 1.1]) line(round(d.wx * L + d.chord * .45 + k, F.floor + .45, .5, .95, .08), 2);
       } else {
       if (d.shield === 'maske' && !primed) fill([[F.ws0 * .9, 9], [F.ws1 + R * .1, 9], [F.ws1 + R * .78, R * .8], [F.ws1 + R * .6, R * .28], [F.ws0 + .05, R * .18]], '#14181b', .25, .1);
@@ -171,7 +171,7 @@ function paint(d, liv, primed, F) {
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
     if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
-      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
+      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.dd ? F.floor + 4.75 : F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
@@ -227,14 +227,15 @@ export function buildPlane(d, liv = {}) {
   const fg = fuselage(F), total = fg.index.count, painted = paint(d, liv, false, F); let primed = null; parts.skin = mesh(fg, painted);
 
   // Flügel
-  const half = d.span / 2, sw = d.sweep * Math.PI / 180, xw = d.wx * L, cm = F.at(xw + d.chord * .35), root0 = d.chord * 1.14, tipK = small ? (high ? .66 : .56) : .46, brk = small ? (high ? .5 : .08) : .28;
-  const wy = high ? cm.t + (small ? .015 : -.02 - R * .04) : d.wingPos === 'tief' ? cm.b + d.chord * .085 + .02 : -R * .05, dih = high ? .028 : d.wingPos === 'tief' ? .1 : .055;
-  const fix = q => q < brk ? 1 : lerp(1, tipK, (q - brk) / (1 - brk)), leX = q => -xw - Math.tan(sw) * half * q - (1 - fix(q)) * root0 * .28, wzY = z => wy + Math.tan(dih) * Math.abs(z);
+  const half = d.span / 2, sw = d.delta ? 0 : d.sweep * Math.PI / 180, xw = d.wx * L, cm = F.at(xw + d.chord * .35), root0 = d.chord * (d.delta && jet ? 1.86 : 1.14), tipK = small ? (high ? .66 : .56) : .46, brk = small ? (high ? .5 : .08) : .28;
+  const wy = high ? cm.t + (small ? .015 : -.02 - R * .04) : d.wingPos === 'tief' ? cm.b + (d.delta ? .42 : d.chord * .085 + .02) : -R * .05, dih = high ? .028 : d.wingPos === 'tief' ? .1 : .055;
+  const delta = !!d.delta && jet, rootD = d.chord * 1.86;
+  const fix = q => delta ? .07 + .93 * (.42 * (1 - q) ** 4 + .58 * (1 - q)) : q < brk ? 1 : lerp(1, tipK, (q - brk) / (1 - brk)), leX = q => delta ? -xw - rootD + rootD * fix(q) - q * .6 : -xw - Math.tan(sw) * half * q - (1 - fix(q)) * root0 * .28, wzY = z => wy + Math.tan(dih) * Math.abs(z);
   const wingM = skin(d.mats.fluegel, liv.base || null, false, liv.color), wingP = skin(d.mats.fluegel, null, true), wm = [];
   const clear = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: .2, emissive: c, emissiveIntensity: r });
   for (const z of [1, -1]) {
-    const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wy + Math.tan(dih) * half * q, z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, 1, 0), t: lerp(1, .78, q) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
-    const tip = V(leX(1) - root0 * tipK * .35, wzY(half), z * half);
+    const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wy + Math.tan(dih) * half * q, z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, 1, 0), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
+    const tip = V(leX(1) - root0 * (delta ? .03 : tipK * .35), wzY(half), z * half);
     if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: liv.color, side: THREE.DoubleSide, roughness: .4 }))); }
     const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 1.6)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
     if (high && small && !twin) { const k = half * .5, x = -xw - d.chord * .34, c = F.at(-x); for (const [dx, r] of [[0, .042], [d.chord * .36, .03]]) parts.wings.add(rod(V(x - dx * .35, c.b + .12, z * c.w * .8), V(x - dx, wzY(k) - .05, z * k), r, steel(), .45)); }
@@ -248,13 +249,13 @@ export function buildPlane(d, liv = {}) {
   const add = (st, m) => { const o = mesh(surface(st, true), m); parts.tail.add(o); tm.push(o); o.userData.m = m; return o; };
   const tE = F.at(L * .95), th = Math.sqrt(S * .2 * 4.2) / 2, tc = S * .2 / (2 * th) * 1.15, fh = Math.sqrt(S * .088 * 1.5), fc = S * .088 / fh * 1.24, te = -L * .995;
   const stab = (x, y, n = 1) => { for (const z of [1, -1]) add(rounded(q => ({ p: V(x + tc * (1.1 - .36 * q), y, z * th * q * n), c: tc * lerp(1.1, .62, q), n: V(0, 1, 0), t: .72 }), .12), tM); };
-  if (d.tailType === 'V') for (const z of [1, -1]) { const a = .68, l = th * 1.16; add(rounded(q => ({ p: V(te + tc * (1.34 - .62 * q), tE.m + Math.sin(a) * l * q, z * Math.cos(a) * l * q), c: tc * lerp(1.34, .66, q), n: V(0, Math.cos(a), -z * Math.sin(a)), t: .72 }), .1), finM); }
+  if (d.tailType === 'V' && !delta) for (const z of [1, -1]) { const a = .68, l = th * 1.16; add(rounded(q => ({ p: V(te + tc * (1.34 - .62 * q), tE.m + Math.sin(a) * l * q, z * Math.cos(a) * l * q), c: tc * lerp(1.34, .66, q), n: V(0, Math.cos(a), -z * Math.sin(a)), t: .72 }), .1), finM); }
   else {
     const sweep = small ? .62 : .46, yb = tE.m, H = fh + (tE.t - tE.m);
-    add(rounded(q => { const c = fc * lerp(1.22, .56, q); return { p: V(te + c + fc * (.02 - q * (sweep - .5)), yb + H * q, 0), c, n: V(0, 0, 1), t: .7 }; }, d.tailType === 'T' ? .04 : .11), finM);
+    add(rounded(q => { const c = fc * lerp(1.22, .56, q); return { p: V(te + c + fc * (.02 - q * (sweep - .5)), yb + H * q, 0), c, n: V(0, 0, 1), t: .7 }; }, d.tailType === 'T' ? .04 : .11), finM); if (delta) void 0;
     const fl = L * (small ? .15 : .13), fx = te + fc * 1.2, fy = F.at(-fx).t; // Rückenflosse
     const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, te + fc * lerp(1.22, .56, .42) + fc * (.02 - .42 * (sweep - .5)) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: liv.color, roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; parts.tail.add(fo); tm.push(fo); g.dispose();
-    if (d.tailType === 'T') { const q = .985, c = fc * lerp(1.22, .56, q); stab(te + c - tc * .62 + fc * (.02 - q * (sweep - .5)), yb + H); parts.tail.add(loft([[te + c * 1.35, yb + H, .01, .01], [te + c * 1.1, yb + H, .07, .06], [te + c * .3, yb + H, .08, .07], [te - .1, yb + H, .01, .01]], liv.color)); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
+    if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const q = .985, c = fc * lerp(1.22, .56, q); stab(te + c - tc * .62 + fc * (.02 - q * (sweep - .5)), yb + H); parts.tail.add(loft([[te + c * 1.35, yb + H, .01, .01], [te + c * 1.1, yb + H, .07, .06], [te + c * .3, yb + H, .08, .07], [te - .1, yb + H, .01, .01]], liv.color)); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
   }
   const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 1.2)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
 
@@ -328,7 +329,7 @@ export function buildPlane(d, liv = {}) {
     parts.engines.add(canopy); canopy.userData.glas = cm2;
   } else if (jet) {
     const n = d.engCount, pos = d.engPos === 'fluegel' ? 'w' : 'h', r = E.dia * .58, len = E.dia * (E.sfc < 75 ? 2.9 : 3.8), pyl = (a, c, h, w) => { const o = mesh(new THREE.BoxGeometry(...a), new THREE.MeshStandardMaterial({ color: fairP, roughness: .4 })); o.position.set(...c); parts.engines.add(o); void h; void w; }, fairP = liv.base || '#f3f2ec'; propY = 2;
-    if (pos === 'w') for (const z of [1, -1]) for (const k of n === 4 ? [.34, .62] : [.34]) { const ze = Math.max(half * k, R + r + .5), q = ze / half, ch = root0 * fix(q), le = leX(q), y = wzY(ze) - r - ch * .09; pod(le + len * .52, y, z * ze); pyl([len * .62, r * .5 + ch * .1, .12], [le - len * .05, y + r * 1.02, z * ze]); propY = Math.min(propY, y - r - .28); }
+    if (pos === 'w') for (const z of [1, -1]) for (const k of n === 4 ? delta ? [.31, .31 + (r * 2.25) / half] : [.34, .62] : [.34]) { const ze = delta ? half * k : Math.max(half * k, R + r + .5), q = ze / half, ch = root0 * fix(q), le = leX(q), y = wzY(ze) - r - ch * .09; pod(delta ? -xw - rootD + len * .78 : le + len * .52, delta ? wzY(ze) - r * 1.05 : y, z * ze); if (delta) { propY = Math.min(propY, wzY(ze) - r * 2.1 - .25); continue; } pyl([len * .62, r * .5 + ch * .1, .12], [le - len * .05, y + r * 1.02, z * ze]); propY = Math.min(propY, y - r - .28); }
     else { const xf = -L * .665, y = R * .3; for (const z of [1, -1]) { const w = F.at(-xf + len * .5).w, ze = w + r + Math.max(.16, r * .35); pod(xf, y, z * ze); pyl([len * .5, .13, ze - w * .5], [xf - len * .48, y, z * (ze + w * .5) / 2]); if (n === 4) { pod(xf, y, z * (ze + r * 2.25)); } } }
     if (n === 3) { const xf = -L * .76, c = F.at(-xf + len * .3); pod(xf, c.t + r * .95, 0); pyl([len * .8, r * .7, r * .7], [xf - len * .5, c.t + r * .15, 0]); }
   } else if (twin) for (let pair = 0; pair < d.engCount / 2; pair++) {
