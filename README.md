@@ -22,6 +22,7 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/world.js` | Werk, Zeichensaal, Wetter und Testflüge in 3D |
 | `js/walk.js` | Rundgang zu Fuß |
 | `js/nur.js` | Nurflügler in 3D |
+| `js/nase.js` | Nasenformen und Cockpitscheiben nach echten Vorbildern |
 | `js/heli.js` | Hubschrauber aus dem Entwurf in 3D |
 | `js/motor.js` | Triebwerkssparte: Kreisprozess, Prüfstand, Verkauf |
 | `js/engine3d.js` | Triebwerk als 3D-Schnittmodell |
