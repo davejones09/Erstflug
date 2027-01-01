@@ -1,7 +1,7 @@
 // Baut aus einem Entwurf das 3D-Flugzeug. Nase zeigt nach +x, oben ist +y.
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
-import { ENGINES, CLASSES, abreast, cabinLayout } from './data.js';
+import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
 const PRIMER = '#93a05a';
@@ -28,10 +28,17 @@ function curve(pts) {
 
 /* ---------- Rumpfform (Meter ab Nase) ---------- */
 export function form(d) {
-  const L = d.len, R = d.dia / 2, small = d.dia < 1.5, twin = d.engCount > 1, radial = !ENGINES[d.engine].type && ENGINES[d.engine].kw > 300;
+  const L = d.len, R = d.dia / 2, fighter = ENGINES[d.engine].type === 'jet' && d.engPos === 'rumpf', small = fighter || d.dia < 1.5, twin = d.engCount > 1, radial = !ENGINES[d.engine].type && ENGINES[d.engine].kw > 300;
   const rows = Math.ceil(d.seats / 2), end = R * (.06 + .34 * d.tail), F = { L, R, small, end };
   let top, bot, wid, mid, pow, tum;
-  if (small) {
+  if (fighter) { // Triebwerk im Rumpf: Einlauf vorn oder seitlich, Düse hinten, Haube obendrauf
+    const nase = d.intake !== 'seite', n = d.nose, i0 = nase ? R * lerp(.72, .58, n) : .02, r0 = F.roof = L * lerp(.2, .25, n), rows = Math.max(1, d.seats), r1 = F.roofEnd = Math.min(L * .55, r0 + .75 + rows * 1.15), noz = F.noz = Math.min(R * .74, ENGINES[d.engine].dia * .5 + .04);
+    F.fighter = true; F.nase = nase; F.i0 = i0; F.fw = L * .2; F.rear = L * .62; F.waist = R * .5; F.rows = rows; F.end = 0;
+    top = curve([[0, i0], [L * .05, lerp(i0, R * .8, nase ? .35 : .42)], [r0, R * .8], [lerp(r0, r1, .5), R * .9], [r1 + .5, R * 1.02], [L * .7, R * .98], [L, noz]]);
+    bot = curve([[0, -i0], [L * .05, -lerp(i0, R, nase ? .35 : .42)], [r0, -R * .95], [L * .6, -R], [L * .8, -R * .9], [L, -noz]]);
+    wid = curve([[0, i0], [L * .05, lerp(i0, R * .8, nase ? .4 : .42)], [r0, R * .84], [L * .42, R * (nase ? .96 : 1)], [L * .72, R * .94], [L, noz]]);
+    mid = () => 0; pow = curve([[0, 2], [L * .4, 2.15], [L, 2]]); tum = () => 0;
+  } else if (small) {
     const fw = twin ? L * (.15 + .05 * d.nose) : Math.min(L * .2, 1.42), high = d.wingPos === 'hoch';
     const r0 = F.roof = clamp(high ? d.wx * L - .04 : fw + .78, fw + .5, fw + 1.15), r1 = F.roofEnd = Math.min(L * .6, r0 + .35 + rows * .72), rw = F.rear = Math.min(L * .76, r1 + 1 + (high ? .1 : .35));
     F.fw = fw; F.waist = R * .34; const T = R * 1.14, n = d.nose;
@@ -67,7 +74,8 @@ export function form(d) {
   } else if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
     const n = Math.ceil(d.seats / abreast(d.dia)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64]; F.cs = x0 - .2;
     const ex = F.cabEnd + .4; F.holds = d.door === 1 ? [[Math.min(L * .62, ex - 1.1), .8, -R * .85, -R * .25]] : d.door === 2 ? [[Math.min(L * .62, ex - 1.9), 1.6, -R * .6, R * .65]] : d.door === 4 ? [[F.ws2 + .25, 1.05, -R * .93, -R * .36], [Math.min(L * .62, F.cabEnd - .9), 1.05, -R * .93, -R * .36]] : []; const rs = L * lerp(.56, .64, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, 3.2)] : null;
-  } else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd + .2; }
+  } else if (fighter) { F.holds = []; F.door = [F.roof, F.roofEnd, 0, R]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd; F.ramp = null; }
+  else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd + .2; }
   F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
   // Punkt auf dem Querschnitt, a = Winkel von oben
   F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / c.n, cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
@@ -75,6 +83,7 @@ export function form(d) {
   F.v = (x, y) => { const c = F.at(x), q = y >= c.m ? (y - c.m) / (c.t - c.m) : (y - c.m) / (c.m - c.b), s = clamp(Math.abs(q), 0, 1) ** (c.n / 2); return Math.acos(clamp(Math.sign(q) * s, -1, 1)) / (Math.PI * 2); };
   return F;
 }
+const TARN = (g, w, h, base, seed = 7) => { if (base !== PAINTS.tarn.base) return; let a = seed; const q = () => (a = (a * 16807) % 2147483647) / 2147483647; for (const c of ['#4b5733', '#6b5236', '#4b5733']) { g.fillStyle = c; for (let i = 0; i < 9; i++) { const x = q() * w, y = q() * h, u = w * (.05 + q() * .07), v = h * (.07 + q() * .12); for (const k of [0, h]) { g.beginPath(); for (let t = 0; t <= 22; t++) { const b = t / 22 * 6.283, m = 1 + .28 * Math.sin(b * 3 + i) + .16 * Math.sin(b * 5 + i * 2), X = x + Math.cos(b) * u * m, Y = y + Math.sin(b) * v * m - k; t ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.fill(); } } } };
 const SN = 110, SM = 44;
 function fuselage(F) {
   const pos = [], uv = [], idx = [], xs = []; for (let i = 0; i <= SN; i++) { const q = i / SN; xs.push(F.L * (q < .5 ? .5 * Math.pow(q * 2, 1.35) : q)); }
@@ -91,7 +100,7 @@ function paint(d, liv, primed, F) {
   const W = d.len > 30 ? 4096 : 2048, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, c = mk(), g = c.getContext('2d'), c2 = mk(), q = c2.getContext('2d');
   const lk = look[d.mats.rumpf], baseC = liv.base || lk.base, mono = !!liv.base, col = liv.color, col2 = liv.color2, { R, L, small } = F, X = x => x / L * W;
   const orm = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
-  g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
+  g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); if (!primed) TARN(g, W, H, baseC); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
   const win = ['rund', 'oval', 'panorama', 'modern', 'dimm'].includes(d.win) ? d.win : 'rect';
   for (const z of [1, -1]) {
     const ctx = [g, q]; ctx.forEach(k => { k.save(); if (z < 0) { k.translate(0, H); k.scale(1, -1); } });
@@ -116,10 +125,16 @@ function paint(d, liv, primed, F) {
         fill([[F.ws0 * .5, F.at(F.ws0 * .5).m - R * .2], [F.ws2, -R * .17], [L * .78, -R * .17], [L, F.end + R * .05], [L, F.end], [L * .78, -R * .25], [F.ws2, -R * .25]], col2, .36, 0);
         if (F.big) fill([[F.ws0 - 1.15, 9], [F.ws0 + .05, 9], [F.ws0 + .05, F.yb - .06], [F.ws0 - 1.15, F.at(F.ws0 - 1.15).t - .22]], '#23292d', .8, 0); else fill([[F.ws0 * .42, 9], [F.ws0, 9], [F.ws0, R * .2], [F.ws0 * .6, F.at(F.ws0 * .6).m + R * .2], [F.ws0 * .42, F.at(F.ws0 * .42).t - R * .05]], '#23292d', .8, 0);
       }
-    } else if (mono && !primed) fill([[0, 9], [small ? F.fw : F.ws0, 9], [small ? F.fw : F.ws0, R * .3], [0, F.at(0).m + R * .1]], '#23292d', .85, 0);
+    } else if (F.fighter && !primed) fill([[L * .03, 9], [F.roof + .1, 9], [F.roof + .1, R * .66], [L * .03, F.at(L * .03).t * .8]], '#23292d', .85, 0);
+    else if (mono && !primed) fill([[0, 9], [small ? F.fw : F.ws0, 9], [small ? F.fw : F.ws0, R * .3], [0, F.at(0).m + R * .1]], '#23292d', .85, 0);
     // Blechstöße
     g.strokeStyle = primed ? 'rgba(40,50,20,.35)' : d.mats.rumpf === 'holz' ? 'rgba(110,90,50,.14)' : 'rgba(35,48,58,.2)'; g.lineWidth = 1.5; const step = d.mats.rumpf === 'holz' ? .4 : .75; for (let x = small ? F.rear : F.ws2; x < L; x += step) seam(x); g.lineWidth = 2.5; if (small) { seam(F.fw); seam(.1 + F.fw * .1); }
-    if (small) {
+    if (d.mil && !primed) { // Hoheitszeichen in Vereinsfarben
+      const cx = F.fighter ? L * .66 : small ? lerp(F.rear, L, .32) : L * .7, cy = F.fighter ? R * .15 : small ? F.at(cx).m : R * .05, cr = Math.min(.62, F.at(cx).w * .55); for (const [k, c] of [[1, '#f3f2ec'], [.86, '#1f4e79'], [.56, '#f3f2ec'], [.3, '#1f4e79']]) { const o = []; for (let i = 0; i < 22; i++) o.push([cx + Math.cos(i / 22 * 6.283) * cr * k, cy + Math.sin(i / 22 * 6.283) * cr * k]); fill(o, c, .55, 0); }
+    }
+    if (F.fighter) {
+      for (const x of [.1, .16, .48, .58, .74, .84, .93]) seam(L * x); line([[F.roof, R * .5], [F.roofEnd + .3, R * .5]], 2); line(round(L * .1, -R * .3, L * .07, R * .5, .04), 2); line(round(L * .5, -R * .55, .7, R * .4, .04), 2); fill([[L * .955, 9], [L, 9], [L, -9], [L * .955, -9]], '#6a625a', .45, .7);
+    } else if (small) {
       const w = F.waist, T = R * 1.14, r0 = F.roof, r1 = F.roofEnd, hi = T * .84, rows = Math.max(1, Math.ceil(d.seats / 2));
       glass([[F.fw + .1, 9], [r0 - .02, 9], [r0 + .03, w + .05], [F.fw + .3, w + .03], [F.fw + .1, R * .46]]); // Frontscheibe
       if (!d.shield || d.shield === 'geteilt') { for (const k of [g]) { k.fillStyle = primed ? PRIMER : baseC; k.fillRect(X(F.fw + .1), 0, X(r0 - F.fw - .1), 7); } }
@@ -155,7 +170,7 @@ function paint(d, liv, primed, F) {
     }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
-    if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
+    if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
       if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
@@ -164,7 +179,7 @@ function paint(d, liv, primed, F) {
 }
 function skin(kind, color, primed, tipCol, lines = 1) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), l = look[kind], own = color && color !== l.base;
-  g.fillStyle = primed ? PRIMER : color || l.base; g.fillRect(0, 0, 512, 256); if (tipCol && !primed) { g.fillStyle = tipCol; g.fillRect(452, 0, 60, 256); }
+  g.fillStyle = primed ? PRIMER : color || l.base; g.fillRect(0, 0, 512, 256); if (!primed) TARN(g, 512, 256, color, 11); if (tipCol && !primed) { g.fillStyle = tipCol; g.fillRect(452, 0, 60, 256); }
   g.strokeStyle = kind === 'holz' ? 'rgba(110,90,45,.2)' : 'rgba(40,55,65,.16)'; g.lineWidth = 1.5; for (let x = kind === 'holz' ? 20 : 42; x < 512; x += kind === 'holz' ? 20 : 42) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
   g.strokeStyle = 'rgba(18,28,36,.6)'; g.lineWidth = 2.5; if (lines) for (const y of [36, 220]) { const e = y < 128 ? 0 : 256; g.beginPath(); g.moveTo(40, e); g.lineTo(40, y); g.lineTo(486, y); g.lineTo(486, e); g.moveTo(268, y); g.lineTo(268, e); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
@@ -199,7 +214,7 @@ function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new 
 
 /* ---------- Flugzeug ---------- */
 export function buildPlane(d, liv = {}) {
-  liv = { color: '#1f4e79', color2: '#e2582a', ...liv };
+  liv = { color: '#1f4e79', color2: '#e2582a', ...liv }; if (d.mil) { const b = (PAINTS[d.paint] || PAINTS.grau).base; liv = { ...liv, base: b, name: '', color: b, color2: d.paint === 'silber' ? liv.color2 : b }; }
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
   const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group() };
@@ -246,7 +261,7 @@ export function buildPlane(d, liv = {}) {
   // Haupttür als eigenes Teil, das sich öffnen lässt
   let door = null;
   const openDoor = on => {
-    if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; if (d.door === 5) fg.setDrawRange(0, total); } if (!on) return;
+    if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; if (d.door === 5) fg.setDrawRange(0, total); } if (canopy) { canopy.userData.glas.visible = !on; return; } if (!on) return;
     let [x0, x1, y0, y1] = F.door, sgn = -1; const patch = (a, b, off) => { const p = [], uv = [], ix = [], N = 14; for (let i = 0; i <= 6; i++) for (let j = 0; j <= N; j++) { const x = lerp(a, b, i / 6), y = lerp(y0, y1, j / N), c = F.at(x), v = F.v(x, y), [yy, zz] = F.pt(c, v * Math.PI * 2); p.push(-x, yy, sgn * (zz + off)); uv.push(x / L, sgn < 0 ? 1 - v : v); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
     const own = o => { const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }); m.userData.own = 1; return m; }, out = painted.clone(); out.side = THREE.DoubleSide; out.userData = { own: 1 };
     door = new THREE.Group(); door.add(mesh(patch(x0 + .02, x1 - .02, .012), own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 })));
@@ -269,7 +284,7 @@ export function buildPlane(d, liv = {}) {
   };
   // Innenraum: Rumpf oben aufgeschnitten, Sitze nach Kabinenplan
   let cabin = null; const showCabin = on => {
-    if (cabin) { body.remove(cabin); cabin.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); cabin = null; } for (const m of [painted]) { m.clippingPlanes = on ? [new THREE.Plane(V(0, -1, 0), root.position.y + F.floor + (small ? .55 : .75))] : null; m.side = on ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; } parts.wings.visible = !(on && high); if (high && twin) parts.engines.visible = !on; if (!on) return;
+    if (cabin) { body.remove(cabin); cabin.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); cabin = null; } for (const m of [painted]) { m.clippingPlanes = on ? [new THREE.Plane(V(0, -1, 0), root.position.y + F.floor + (small ? .55 : .75))] : null; m.side = on ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; } if (canopy) canopy.visible = !on; parts.wings.visible = !(on && high); if (high && twin) parts.engines.visible = !on; if (!on) return;
     cabin = new THREE.Group(); const lay = cabinLayout(d), sc = Math.min(1.25, (F.cabEnd - F.cs) / lay.len), M = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r }), y = F.floor, wAt = x => { const c = F.at(x); return F.pt(c, F.v(x, y + .5) * Math.PI * 2)[1]; }, seats = { f: [], b: [], y: [] }, ab = abreast(d.dia), aisles = ab >= 7 ? 2 : ab > 1 ? 1 : 0;
     const fl = []; for (let i = 0; i < 24; i++) { const a = lerp(F.cs - .2, F.cabEnd + .2, i / 23), c = F.at(a), w = F.pt(c, F.v(a, y) * Math.PI * 2)[1] - .03; fl.push(-a, y, w, -a, y, -w); } const fi = []; for (let i = 0; i < 23; i++) { const k = i * 2; fi.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const fgm = new THREE.BufferGeometry(); fgm.setAttribute('position', new THREE.Float32BufferAttribute(fl, 3)); fgm.setIndex(fi); fgm.computeVertexNormals(); const fm = M(0x6f7f88); fm.side = THREE.DoubleSide; cabin.add(mesh(fgm, fm));
     for (const it of lay.items) { const x = F.cs + (it.x + it.l / 2) * sc, w = wAt(x) - .12; if ('fby'.includes(it.k)) { const n = it.n, aw = ab > 2 ? .5 : .16, sw = Math.min(it.k === 'f' ? .8 : it.k === 'b' ? .62 : .5, (2 * w - aisles * aw) / n), grp = aisles === 2 ? [Math.ceil((n - Math.round(n * .4)) / 2), 0, 0] : aisles ? [Math.ceil(n / 2), 0] : [n]; if (aisles === 2) { grp[2] = grp[0]; grp[1] = n - 2 * grp[0]; } else if (aisles) grp[1] = n - grp[0]; const tot = n * sw + aisles * aw, gap = aisles ? Math.max(aw, (2 * w - n * sw) / aisles) : 0; void tot; let zz = aisles ? -w + sw / 2 : -(n - 1) * sw / 2; for (const q of grp) { for (let i = 0; i < q; i++) { seats[it.k].push([x, zz, sw]); zz += sw; } zz += gap; } }
@@ -299,7 +314,19 @@ export function buildPlane(d, liv = {}) {
     const sp = mesh(new THREE.ConeGeometry(r * .2, r * .5, 16), spinM); sp.rotation.z = -Math.PI / 2; sp.position.x = -.3 + r * .24; const bk = mesh(new THREE.CircleGeometry(r * .8, 24), dark()); bk.rotation.y = Math.PI / 2; bk.position.x = -.36; const noz = mesh(new THREE.ConeGeometry(r * .4, r * 1.1, 18), exhaust()); noz.rotation.z = Math.PI / 2; noz.position.x = -len * .95; const nb = mesh(new THREE.CircleGeometry(r * .66, 24), dark()); nb.rotation.y = -Math.PI / 2; nb.position.x = -len * .86;
     g.add(lip, fan, sp, bk, noz, nb); g.position.set(x, y, z); parts.engines.add(g); props.push({ bl: fan, dk: { visible: false }, jet: 1 }); return { r, len };
   };
-  if (jet) {
+  let canopy = null;
+  if (F.fighter) {
+    propY = 2; const dk = (r, x, y = 0, z = 0, f = 1) => { const o = mesh(new THREE.CircleGeometry(r, 28), dark()); o.rotation.y = f * Math.PI / 2; o.position.set(x, y, z); parts.engines.add(o); return o; }, tube = (r, x, m, t) => { const o = mesh(new THREE.TorusGeometry(r, t, 10, 34), m); o.rotation.y = Math.PI / 2; o.position.x = x; parts.engines.add(o); };
+    if (F.nase) { dk(F.i0 * .93, .012); tube(F.i0, .0, steel(), .045); const co = mesh(new THREE.ConeGeometry(F.i0 * .5, F.i0 * 1.5, 20), new THREE.MeshStandardMaterial({ color: liv.base || liv.color, roughness: .5 })); co.rotation.z = -Math.PI / 2; co.position.x = F.i0 * .55; if (d.ab) parts.engines.add(co); else parts.engines.add(loft([[.03, 0, F.i0 * .9, .025], [-.02, 0, F.i0 * .9, .03]], liv.base || liv.color)); }
+    else for (const z of [1, -1]) { const x = F.roof + .35, c = F.at(x), w = R * .34, h = R * .58, y = -R * .06, o = loft([[-x + .02, 0, h * .86, w * .8, 3], [-x + .04, 0, h, w, 3], [-x - .5, 0, h * 1.04, w * 1.04, 2.8], [-x - L * .18, 0, h * .9, w * .8, 2.4], [-x - L * .34, 0, h * .4, w * .2]], liv.base || liv.color); o.position.set(0, y, z * (c.w + w * .42)); parts.engines.add(o); const m = dk(1, -x + .05, y, z * (c.w + w * .42)); m.scale.set(w * .84, h * .84, 1); }
+    const nz = mesh(new THREE.CylinderGeometry(F.noz * .8, F.noz, d.ab ? .75 : .42, 30, 1, true), exhaust()); nz.material.side = THREE.DoubleSide; nz.rotation.z = Math.PI / 2; nz.position.x = -L - (d.ab ? .3 : .15); parts.engines.add(nz); dk(F.noz * .85, -L - .03, 0, 0, -1);
+    parts.engines.add(rod(V(-.02, F.nase ? F.i0 * .9 : 0, 0), V(.75, F.nase ? F.i0 * .9 : 0, 0), .02, steel(), 1, .008));
+    // Haube aus Glas mit Rahmen
+    canopy = new THREE.Group(); const a = F.roof - .15, b = F.roofEnd + .55, gl = new THREE.MeshStandardMaterial({ color: 0x9cc4d4, roughness: .06, metalness: .1, transparent: true, opacity: .42, side: THREE.DoubleSide }), hx = x => { const q = (x - a) / (b - a); return Math.sin(Math.PI * clamp(q, 0, 1) ** .62) ** .75; }, p = [], ix = [], M = 30, N = 18, cw = R * .6, ch = R * .78; for (let i = 0; i <= M; i++) { const x = lerp(a, b, i / M), y0 = F.at(x).t - R * .28, k = hx(x); for (let j = 0; j <= N; j++) { const t = Math.PI * j / N; p.push(-x, y0 + Math.sin(t) * (R * .25 + ch * k * .8), Math.cos(t) * cw * (.45 + .55 * k)); } } for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); cg.setIndex(ix); cg.computeVertexNormals(); const cm2 = new THREE.Mesh(cg, gl); canopy.add(cm2);
+    const fr = new THREE.MeshStandardMaterial({ color: liv.base || liv.color, roughness: .5 }), arc = x => { const q = Math.round((x - a) / (b - a) * M), s = []; for (let j = 0; j <= N; j++) { const k = (q * (N + 1) + j) * 3; s.push(V(p[k], p[k + 1], p[k + 2]).multiplyScalar(1)); } canopy.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(s), 30, .022, 6), fr)); }; arc(F.roof + .5); for (let i = 1; i <= F.rows; i++) arc(Math.min(b - .3, F.roof + .5 + i * 1.15));
+    for (let i = 0; i < F.rows; i++) { const x = -(F.roof + .95 + i * 1.15), y = F.at(-x).t - R * .1, st = mesh(new THREE.BoxGeometry(.14, .62, .36), dark()), hd = mesh(new THREE.SphereGeometry(.13, 16, 12), std('helm', { color: 0xf1efe6, roughness: .35 })), bo = mesh(new THREE.CapsuleGeometry(.16, .24, 4, 10), std('kombi', { color: 0x55604a, roughness: .9 })); st.position.set(x - .2, y + .06, 0); st.rotation.z = .2; hd.position.set(x, y + .27, 0); bo.position.set(x - .02, y - .05, 0); canopy.add(st, hd, bo); }
+    parts.engines.add(canopy); canopy.userData.glas = cm2;
+  } else if (jet) {
     const n = d.engCount, pos = d.engPos === 'fluegel' ? 'w' : 'h', r = E.dia * .58, len = E.dia * (E.sfc < 75 ? 2.9 : 3.8), pyl = (a, c, h, w) => { const o = mesh(new THREE.BoxGeometry(...a), new THREE.MeshStandardMaterial({ color: fairP, roughness: .4 })); o.position.set(...c); parts.engines.add(o); void h; void w; }, fairP = liv.base || '#f3f2ec'; propY = 2;
     if (pos === 'w') for (const z of [1, -1]) for (const k of n === 4 ? [.34, .62] : [.34]) { const ze = Math.max(half * k, R + r + .5), q = ze / half, ch = root0 * fix(q), le = leX(q), y = wzY(ze) - r - ch * .09; pod(le + len * .52, y, z * ze); pyl([len * .62, r * .5 + ch * .1, .12], [le - len * .05, y + r * 1.02, z * ze]); propY = Math.min(propY, y - r - .28); }
     else { const xf = -L * .665, y = R * .3; for (const z of [1, -1]) { const w = F.at(-xf + len * .5).w, ze = w + r + Math.max(.16, r * .35); pod(xf, y, z * ze); pyl([len * .5, .13, ze - w * .5], [xf - len * .48, y, z * (ze + w * .5) / 2]); if (n === 4) { pod(xf, y, z * (ze + r * 2.25)); } } }

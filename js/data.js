@@ -291,3 +291,35 @@ RIVALS.push({ id: 'aerion', name: 'Aerion Transcontinental', short: 'Aerion', la
 for (const r of RIVALS) { const add = { kestrel: [.3, .1, .1], volanta: [.25, .2, .1], borealis: [.35, .25, .3] }[r.id]; if (add) Object.assign(r.pow, { kurz: add[0], lang: add[1], gfracht: add[2] }); }
 for (const [k, t] of Object.entries({ schule: 'Flugschulen', privat: 'Privatkunden', airline: 'kleine Airlines', fracht: 'Frachtflieger', regional: 'Regionalairlines', business: 'Firmenkunden' })) SEGMENTS[k].plural = t;
 ELIMITS.luft[1] = 200;
+
+/* ---------- Staatsaufträge ---------- */
+RESEARCH.hochleistung = { branch: 'Aerodynamik', name: 'Hochleistungsflug', effort: 2400, cost: 230000, needs: ['pfeil', 'strahl'], from: 1956, text: 'Triebwerk im Rumpf und Pfeilung bis 50°. Für Düsentrainer und Jäger der Luftwaffen.' };
+RESEARCH.nachbrenner = { branch: 'Antrieb und Technik', name: 'Nachbrenner', effort: 3200, cost: 420000, needs: 'hochleistung', from: 1960, text: 'Treibstoff in den Abgasstrahl: Jäger starten kürzer und fliegen schneller als der Schall.' };
+LIMITS.seats[0] = 1;
+Object.assign(LIMITS_BIG, { cargo: [0, 16000, 50, 'kg'] });
+Object.assign(PROFILES, {
+  mtrainer: { mil: 1, name: 'Militärtrainer', text: 'Robuster Zweisitzer mit Sternmotor. Luftwaffen suchen ihn in großen Stückzahlen.', goal: { seats: 2, range: 800, runway: 700, price: 62000 },
+    d: { mil: 'trainer', paint: 'orange', seats: 2, len: 8.9, dia: 1.3, nose: .3, tail: .45, span: 12, chord: 1.9, sweep: 0, wingPos: 'tief', wx: .33, tailType: 'std', engCount: 1, engine: 'r9', fuel: 420, cargo: 10, cockpit: 1, comfort: 0, door: 0 } },
+  mtransport: { mil: 1, name: 'Militärtransporter', req: ['ganzmetall', 'druckkabine', 'turboprop'], text: 'Hochdecker mit Heckrampe und vier Turboprops. Landet, wo andere nicht hinkommen.', goal: { seats: 0, range: 2200, runway: 1100, price: 1150000 },
+    d: { mil: 'transport', paint: 'grau', seats: 0, len: 27.5, dia: 3.3, nose: .25, tail: .8, span: 36, chord: 3.9, sweep: 0, wingPos: 'hoch', wx: .38, tailType: 'std', engCount: 4, engine: 't20', fuel: 9000, cargo: 9000, cockpit: 1, comfort: 0, door: 3, retract: true, win: 'rund', pdoor: 'std', doorPos: 'vorn' } },
+  jettrainer: { mil: 1, name: 'Düsentrainer', req: ['hochleistung'], text: 'Zwei Sitze hintereinander, ein kleines Triebwerk im Rumpf. Hier lernen Piloten den Strahlflug.', goal: { seats: 2, range: 1000, runway: 1300, price: 260000 },
+    d: { mil: 'trainer', paint: 'orange', seats: 2, len: 10.2, dia: 1.35, nose: .6, tail: .4, span: 10.4, chord: 2, sweep: 10, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 1, engPos: 'rumpf', intake: 'seite', engine: 'j14', fuel: 1100, cargo: 0, cockpit: 1, comfort: 0, door: 0, press: true, retract: true, win: 'oval' } },
+  jaeger: { mil: 1, name: 'Jäger', req: ['hochleistung'], text: 'Ein Sitz, ein starkes Triebwerk, Pfeilflügel. Schützt den Luftraum und zählt vor allem durch Tempo und Steigen.', goal: { seats: 1, range: 1100, runway: 1500, price: 520000 },
+    d: { mil: 'jaeger', paint: 'silber', seats: 1, len: 11.6, dia: 1.45, nose: .5, tail: .4, span: 10.2, chord: 2.6, sweep: 38, wingPos: 'mitte', wx: .42, tailType: 'std', engCount: 1, engPos: 'rumpf', intake: 'nase', engine: 'j40', fuel: 2300, cargo: 0, cockpit: 1, comfort: 0, door: 0, press: true, retract: true, win: 'oval' } },
+});
+export const PAINTS = { silber: { name: 'Silber', base: '#c4cacd' }, grau: { name: 'Grau', base: '#8b969b' }, oliv: { name: 'Oliv', base: '#5f6646' }, tarn: { name: 'Tarnmuster', base: '#77764f' }, orange: { name: 'Trainer-Orange', base: '#e0662a' } };
+KITS.militaer = { name: 'Zivil zu Militär', short: 'M', tests: ['erstflug', 'abbruch', 'nacht'], text: 'Bänke statt Sessel, großes Tor, verstärkter Boden. Nur für Staatsaufträge.' };
+KITS.see = { name: 'Seeüberwachung', short: 'See', tests: ['erstflug', 'nacht', 'regen'], text: 'Zusatztanks, Radar und Beobachterplätze. Sucht nach Schiffen in Not.' };
+TYPES.m7.kits.push('militaer', 'see'); TYPES.c9.kits.push('see');
+// Ausschreibungen: prof = Vergleichsflugzeug, aus dem die Anforderungen entstehen
+export const TENDERS = {
+  trainer: { name: 'Schulflugzeug der Luftwaffe', prof: 'mtrainer', from: 1951, qty: [10, 26], days: 700, need: { runway: 1.08, range: .85, vmax: .9 }, text: 'Die Luftwaffe bildet viele neue Piloten aus und sucht einen robusten Trainer.' },
+  see: { name: 'Seeüberwachung', kit: 'see', from: 1952, qty: [3, 8], days: 560, text: 'Die Küstenwache stellt eigene Flugzeuge und sucht jemanden, der sie für lange Suchflüge umbaut.' },
+  militaer: { name: 'Umbau zu Truppentransportern', kit: 'militaer', from: 1951, qty: [4, 9], days: 560, text: 'Die Armee hat zivile Flugzeuge übernommen und lässt sie zu Transportern umbauen.' },
+  regierung: { name: 'Regierungsflugzeug', from: 1951, qty: [1, 3], days: 420, text: 'Ministerin und Delegation brauchen ein Reiseflugzeug. Ein ziviles Muster mit guter Ausstattung genügt.' },
+  transport: { name: 'Militärtransporter', prof: 'mtransport', from: 1955, qty: [5, 14], days: 1000, need: { runway: 1.1, range: .82, cargo: .85 }, text: 'Hilfsgüter und Fahrzeuge sollen auf kurze, schlechte Pisten. Eine Heckrampe ist Pflicht.' },
+  jettrainer: { name: 'Düsentrainer', prof: 'jettrainer', from: 1957, qty: [10, 24], days: 900, need: { runway: 1.1, range: .82, vmax: .9 }, text: 'Der Nachwuchs soll auf Strahlflugzeuge umsteigen.' },
+  jaeger: { name: 'Jäger für die Luftpolizei', prof: 'jaeger', from: 1958, qty: [10, 30], days: 1050, need: { runway: 1.1, range: .8, vmax: .94, climb: .85 }, text: 'Die Luftwaffe will den eigenen Luftraum sichern. Tempo und Steigleistung zählen.' },
+};
+export const NEEDS = { runway: ['Landebahn höchstens', 'm', -1], range: ['Reichweite mindestens', 'km', 1], cargo: ['Nutzlast mindestens', 'kg', 1], vmax: ['Höchsttempo mindestens', 'km/h', 1], climb: ['Steigen mindestens', 'm/s', 1], cruise: ['Reisetempo mindestens', 'km/h', 1], seats: ['Sitze mindestens', '', 1] };
+export const STATES = ['Republik Nordmark', 'Königreich Valdez', 'Ostmark', 'Föderation Karavan', 'Republik Weststrand', 'Inselstaat Goldküste'];
