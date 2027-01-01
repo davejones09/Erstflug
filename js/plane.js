@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { buildHeli } from './heli.js';
 import { buildWing } from './nur.js';
 import { nase, scheiben } from './nase.js';
+import { kurve, abnehmen, passen, querschnitt, rumpfForm, fluegelForm, heckForm, formArt, fluegelArt } from './kurve.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
@@ -54,7 +55,7 @@ export function form(d) {
     tum = curve([[0, 0], [fw, 0], [r0, .27], [r1, .27], [rw, .1], [L, 0]]);
   } else {
     const n = d.nose, ln = F.nose = R * (1.75 + 1.5 * n), boxy = d.wingPos === 'hoch', t0 = L * lerp(.56, .64, d.tail), dr = -R * (.34 - .04 * n);
-    F.ws0 = ln * .42; F.ws1 = F.ws0 + R * lerp(.5, .78, n); F.ws2 = F.ws1 + R * .8; F.fw = 0;
+    F.t0 = t0; F.ws0 = ln * .42; F.ws1 = F.ws0 + R * lerp(.5, .78, n); F.ws2 = F.ws1 + R * .8; F.fw = 0;
     const k = twin ? 0 : 1; // einmotorig: stumpfe Front für den Motor
     top = curve([[0, lerp(dr + .02, R * .3, k)], [R * .05, lerp(dr + R * .25, R * .34, k)], [ln * .14, lerp(dr + R * .4, R * .36, k)], [F.ws0, R * lerp(.26, .4, k)], [F.ws1, R * .83], [F.ws1 + R * .9, R], [t0, R], [lerp(t0, L, .55), R * (.82 + .1 * d.tail)], [L, end + R * .3]]);
     bot = curve([[0, lerp(dr - .02, -R * .62, k)], [R * .05, lerp(dr - R * .25, -R * .66, k)], [ln * .14, lerp(dr - R * .38, -R * .74, k)], [ln * .5, -R * .84], [ln, -R * (boxy ? 1.03 : 1)], [t0, -R * (boxy ? 1.03 : 1)], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .1]]);
@@ -67,9 +68,14 @@ export function form(d) {
   if (F.big) { // Große Rümpfe: Cockpit und Fenster behalten ihre echte Größe
     const n = d.nose, sst = !!d.delta, dd = F.dd = !!d.doppel && R >= 3, ln = F.nose = R * (sst ? lerp(3.6, 6.4, n) : lerp(2.05, 2.9, n)), t0 = L * lerp(.6, .67, d.tail), dr = -R * (sst ? .42 : .28), hump = F.hump = !dd && !sst && !!d.buckel && R >= 2.4, boxy = d.wingPos === 'hoch'; F.floor = dd ? -R * .36 : R < 2.4 ? -R * .2 : -R * .08; const fl = F.floor + (hump ? 2.5 : dd ? 1.25 : 0), yb = F.yb = fl + .95, yt = F.yt = Math.min(yb + .8, hump || dd ? 99 : R * .86), hT = hump ? yt + .4 : dd ? R * 1.36 : R;
     // Nase nach echten Vorbildern, dahinter Röhre und Heck
-    const N = F.nf = nase(d, R, sst ? 'nadel' : hump ? 'buckel' : null), soft = q => { q = clamp(q, 0, 1); return q * q * q * (q * (q * 6 - 15) + 10); }, H0 = N.end; F.nose = sst ? N.L * .5 : N.L * .62; F.ws0 = N.x[0]; F.ws1 = N.x[N.x.length - 1]; F.ws2 = F.ws1 + .1; F.cs = hump ? R * .95 : F.ws1 + Math.min(1.2, R * .45); F.cut = hump ? R * 1.02 : 0; const he = F.humpEnd = L * .27;
+    const N = F.nf = nase(d, R, sst ? 'nadel' : hump ? 'buckel' : null), soft = q => { q = clamp(q, 0, 1); return q * q * q * (q * (q * 6 - 15) + 10); }, H0 = N.end; F.nose = sst ? N.L * .5 : N.L * .62; F.t0 = t0; F.ws0 = N.x[0]; F.ws1 = N.x[N.x.length - 1]; F.ws2 = F.ws1 + .1; F.cs = hump ? R * .95 : F.ws1 + Math.min(1.2, R * .45); F.cut = hump ? R * 1.02 : 0; const he = F.humpEnd = L * .27;
     const tt = curve(dd ? [[t0, H0], [lerp(t0, L, .55), R * (.94 + .12 * d.tail)], [L, end + R * .22]] : [[t0, R], [lerp(t0, L, .55), R * (.8 + .12 * d.tail)], [L, end + R * .22]]), b2 = curve([[t0, -R], [lerp(t0, L, .5), lerp(-R, end, .5)], [L, end + R * .04]]), w2 = curve([[t0, R], [lerp(t0, L, .5), R * .64], [L, R * .05]]), m2 = curve([[t0, 0], [L, end + R * .13]]);
     top = x => x > t0 ? tt(x) : x < N.L ? N.top(x) : hump ? H0 - (H0 - R) * soft((x - he + R * 1.5) / (R * 4.4)) : H0; bot = x => x > t0 ? b2(x) : x < N.L ? N.bot(x) : -R; wid = x => x > t0 ? w2(x) : x < N.L ? N.wid(x) : R; mid = x => x > t0 ? m2(x) : x < N.L ? N.mid(x) : 0; pow = curve([[0, 2], [N.L * .22, 1.78], [N.L * .5, 1.8], [N.L, boxy ? 2.6 : 2.04], [t0, boxy ? 2.6 : 2.04], [L, 2]]);
+  }
+  let pow2 = pow, eq = null; const eigen = rumpfForm(d); if (eigen) { // Formwerkstatt: eigene Linien ersetzen die Grundform
+    const G = passen(eigen, L / R), t = kurve(G.top), b = kurve(G.bot), w = kurve(G.wid), q = querschnitt(G.quer), b0 = bot, t0 = top; F.end += (t(L / R) + b(L / R)) / 2 * R - (t0(L) + b0(L)) / 2;
+    top = x => t(x / R) * R; bot = x => b(x / R) * R; wid = x => Math.max(.002, w(x / R) * R); eq = x => q(x / R);
+    if (F.nf) { const N = F.nf, [cx, cy, cs] = G.cw || [0, 0, 1], ym = (N.y0 + N.y1) / 2, such = (f, y) => { let a = 0, e = N.L * 1.5; for (let i = 0; i < 34; i++) { const m = (a + e) / 2; f(m) < y ? a = m : e = m; } return (a + e) / 2; }; let hT = -9; for (let i = 1; i <= 30; i++) hT = Math.max(hT, top(N.L * i / 30)); const hh = (N.y1 - N.y0) * cs, yn = Math.min(ym + cy * R, hT * .94 - hh / 2), dx = such(top, yn) - such(N.top, ym) + cx * R, x0 = such(N.top, ym); F.nf = { ...N, top, y0: yn - hh / 2, y1: yn + hh / 2, x: N.x.map(x => x0 + (x - x0) * cs + dx) }; F.ws0 = F.nf.x[0]; F.ws1 = F.nf.x[N.x.length - 1]; F.ws2 = F.ws1 + .1; if (F.big && !F.hump) F.cs = Math.max(F.cs, F.ws1 + R * .25); }
   }
   if (F.big) {
     F.cabEnd = Math.min(L * .8, F.cs + L * .68); const w = d.pdoor === 'doppel' ? 1.7 : 1.05, y0 = F.floor, y1 = F.floor + 1.88, fr = F.hump ? R * 2.95 : F.cs + .35, re = F.cabEnd - w - .3; F.front = d.doorPos === 'vorn'; F.doors = [fr, re]; if (F.cabEnd - F.cs > 26) F.doors.push(lerp(fr, re, .3), lerp(fr, re, .68)); F.door = [F.front ? fr : re, (F.front ? fr : re) + w, y0, y1]; F.dw = w; F.winY = F.floor + 1.08;
@@ -79,11 +85,12 @@ export function form(d) {
     const ex = F.cabEnd + .4; F.holds = d.door === 1 ? [[Math.min(L * .62, ex - 1.1), .8, -R * .85, -R * .25]] : d.door === 2 ? [[Math.min(L * .62, ex - 1.9), 1.6, -R * .6, R * .65]] : d.door === 4 ? [[F.ws2 + .25, 1.05, -R * .93, -R * .36], [Math.min(L * .62, F.cabEnd - .9), 1.05, -R * .93, -R * .36]] : []; const rs = L * lerp(.56, .64, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, 3.2)] : null;
   } else if (fighter) { F.holds = []; F.door = [F.roof, F.roofEnd, 0, R]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd; F.ramp = null; }
   else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; F.cs = F.roof + .1; F.cabEnd = F.roofEnd + .2; }
-  F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
+  const merk = new Map(); F.at = x => { x = clamp(x, 0, L); let c = merk.get(x); if (c) return c; const t = top(x), b = bot(x), q = eq && eq(x), m = clamp(q ? b + (t - b) * q[0] : mid(x), b + .01, t - .01); if (merk.size > 9000) merk.clear(); merk.set(x, c = q ? { t, b, m, w: wid(x), n: q[1], u: q[2], k: tum(x) } : roh(x, t, b, m)); return c; }; const roh = (x, t, b, m) => {
+    return { t, b, m, w: wid(x), n: pow(x), u: pow2(x), k: tum(x) }; };
   // Punkt auf dem Querschnitt, a = Winkel von oben
-  F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / c.n, cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
+  F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / (co > 0 ? c.n : c.u), cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
   // Höhe y auf der Seite -> Texturkoordinate 0 (oben) .. 0.5 (unten)
-  F.v = (x, y) => { const c = F.at(x), q = y >= c.m ? (y - c.m) / (c.t - c.m) : (y - c.m) / (c.m - c.b), s = clamp(Math.abs(q), 0, 1) ** (c.n / 2); return Math.acos(clamp(Math.sign(q) * s, -1, 1)) / (Math.PI * 2); };
+  F.v = (x, y) => { const c = F.at(x), q = y >= c.m ? (y - c.m) / (c.t - c.m) : (y - c.m) / (c.m - c.b), s = clamp(Math.abs(q), 0, 1) ** ((q >= 0 ? c.n : c.u) / 2); return Math.acos(clamp(Math.sign(q) * s, -1, 1)) / (Math.PI * 2); };
   return F;
 }
 const TARN = (g, w, h, base, seed = 7) => { if (base !== PAINTS.tarn.base) return; let a = seed; const q = () => (a = (a * 16807) % 2147483647) / 2147483647; for (const c of ['#4b5733', '#6b5236', '#4b5733']) { g.fillStyle = c; for (let i = 0; i < 9; i++) { const x = q() * w, y = q() * h, u = w * (.05 + q() * .07), v = h * (.07 + q() * .12); for (const k of [0, h]) { g.beginPath(); for (let t = 0; t <= 22; t++) { const b = t / 22 * 6.283, m = 1 + .28 * Math.sin(b * 3 + i) + .16 * Math.sin(b * 5 + i * 2), X = x + Math.cos(b) * u * m, Y = y + Math.sin(b) * v * m - k; t ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.fill(); } } } };
@@ -100,7 +107,7 @@ function fuselage(F) {
 
 /* ---------- Lackierung ---------- */
 function paint(d, liv, primed, F) {
-  const W = d.len > 30 ? 4096 : 2048, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, c = mk(), g = c.getContext('2d'), c2 = mk(), q = c2.getContext('2d');
+  const z2 = liv.zug ? .25 : 1, W = d.len > 30 ? 4096 : 2048, H = 1024, mk = () => { const c = document.createElement('canvas'); c.width = W * z2; c.height = H * z2; return c; }, c = mk(), g = c.getContext('2d'), c2 = mk(), q = c2.getContext('2d'); if (z2 < 1) { g.scale(z2, z2); q.scale(z2, z2); }
   const lk = look[d.mats.rumpf], baseC = liv.base || lk.base, mono = !!liv.base, col = liv.color, col2 = liv.color2, { R, L, small } = F, X = x => x / L * W;
   const orm = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
   g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); if (!primed) TARN(g, W, H, baseC); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
@@ -225,6 +232,32 @@ function bladeGeo(pr) {
 }
 function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new THREE.TorusGeometry(r * .68, r * .32, 12, 24), tyre()), h = mesh(new THREE.CylinderGeometry(r * .46, r * .46, r * w, 16), steel()); t.scale.z = .85; h.rotation.x = Math.PI / 2; g.add(t, h); g.position.set(x, y, z); return g; }
 
+/* ---------- Umrisse von Flügel und Leitwerk ---------- */
+function fluegelMass(d, F, grund) {
+  const jet = ENGINES[d.engine].type === 'jet', { R, L, small } = F, high = d.wingPos === 'hoch', delta = !!d.delta && jet, half = d.span / 2, sw = d.delta ? 0 : d.sweep * Math.PI / 180, xw = d.wx * L, cm = F.at(xw + d.chord * .35), rootD = d.chord * 1.86, root0 = delta ? rootD : d.chord * 1.14, brk = small ? (high ? .5 : .08) : .28;
+  const wy = high ? cm.t + (small ? .015 : -.02 - R * .04) : d.wingPos === 'tief' ? cm.b + (d.delta ? .42 : d.chord * .085 + .02) : -R * .05, dih = high ? .028 : d.wingPos === 'tief' ? .1 : .055, tan = Math.tan(sw) * half;
+  let tipK = small ? (high ? .66 : .56) : .46, fix = q => delta ? .07 + .93 * (.42 * (1 - q) ** 4 + .58 * (1 - q)) : q < brk ? 1 : lerp(1, tipK, (q - brk) / (1 - brk)), leX = q => delta ? -xw - rootD + rootD * fix(q) - q * .6 : -xw - tan * q - (1 - fix(q)) * root0 * .28, wzY = z => wy + Math.tan(dih) * Math.abs(z), neig = () => 0;
+  const W = !grund && fluegelForm(d); if (W) { const v = kurve(W.v), h = kurve(W.h), y = kurve(W.y); fix = q => { q = clamp(q, 0, 1); return Math.max(.05, h(q) - v(q)) * d.chord / root0; }; leX = q => -xw - tan * q - v(clamp(q, 0, 1)) * d.chord; wzY = z => wy + half * y(clamp(Math.abs(z) / half, 0, 1)); neig = q => Math.atan((y(Math.min(1, q + .01)) - y(Math.max(0, q - .01))) / (Math.min(1, q + .01) - Math.max(0, q - .01))); tipK = fix(1); }
+  return { half, sw, xw, cm, root0, tipK, wy, delta, rootD, fix, leX, wzY, neig, tan, dih, brk };
+}
+function heckMass(d, F, delta, grund) {
+  const L = d.len, S = d.span * d.chord * .92, tE = F.at(L * .95), th = Math.sqrt(S * .2 * 4.2) / 2, tc = S * .2 / (2 * th) * 1.15, fh = Math.sqrt(S * .088 * 1.5), fc = S * .088 / fh * 1.24, te = -L * .995, sweep = F.small ? .62 : .46, yb = tE.m; void delta;
+  let H = fh + (tE.t - tE.m), fC = q => fc * lerp(1.22, .56, q), fX = q => te + fC(q) + fc * (.02 - q * (sweep - .5)), sC = q => tc * lerp(1.1, .62, q), sX = q => tc * (1.1 - .36 * q);
+  const W = !grund && heckForm(d); if (W) { const v = kurve(W.v), h = kurve(W.h); H *= W.H; fC = q => Math.max(.06, h(clamp(q, 0, 1)) - v(clamp(q, 0, 1))) * fc; fX = q => te - v(clamp(q, 0, 1)) * fc; if (W.sv) { const a = kurve(W.sv), b = kurve(W.sh); sC = q => Math.max(.06, b(q) - a(q)) * tc; sX = q => -a(q) * tc; } }
+  return { S, tE, th, tc, fh, fc, te, sweep, yb, H, fC, fX, sC, sX };
+}
+// Startpunkte für die Formwerkstatt: die aktuelle Form als Kurven mit wenigen Punkten
+export function rumpfStart(d) {
+  const F = form({ ...d, form: null }), { R, L } = F, l = L / R, f = k => x => F.at(x * R)[k] / R, spitz = F.at(0).t - F.at(0).b < R * .12, mk = (k, max) => { return abnehmen(f(k), l, { rund: spitz, max, eng: F.small, knick: F.t0 && k !== 't' ? [F.t0 / R] : [] }); }, o = { top: mk('t', F.small ? 12 : 9), bot: mk('b', F.small ? 9 : 8), wid: mk('w', 7) };
+  if (spitz) { const y = (o.top[0][1] + o.bot[0][1]) / 2; o.top[0][1] = o.bot[0][1] = Math.round(y * 1e4) / 1e4; }
+  const xs = [F.fighter ? .04 : spitz ? Math.min(.16, 1.3 / l) : .04, .24, .46, .7, .97]; o.quer = xs.map(u => { const x = u * L, c = F.at(x); return [u * l, (c.m - c.b) / (c.t - c.b), c.n, c.u].map(v => Math.round(v * 1e4) / 1e4); });
+  return { k: formArt(d), l, ...structuredClone(o), cw: [0, 0, 1], o };
+}
+export function fluegelStart(d) { const m = fluegelMass(d, form(d), true), v = q => (-m.leX(q) - m.xw - m.tan * q) / d.chord, O = { tol: .006, max: 6, knick: m.delta ? [] : [m.brk] }, o = { v: abnehmen(v, 1, O), h: abnehmen(q => v(q) + m.root0 * m.fix(q) / d.chord, 1, O), y: abnehmen(q => Math.tan(m.dih) * q, 1, { knick: [.5] }) }; return { k: fluegelArt(d), ...structuredClone(o), o }; }
+export function heckStart(d) { const delta = fluegelArt(d) === 'd', m = heckMass(d, form(d), delta, true), O = { tol: .006, max: 5 }, v = q => (m.te - m.fX(q)) / m.fc, sv = q => -m.sX(q) / m.tc, o = { v: abnehmen(v, 1, O), h: abnehmen(q => v(q) + m.fC(q) / m.fc, 1, O), ...(delta ? {} : { sv: abnehmen(sv, 1, O), sh: abnehmen(q => sv(q) + m.sC(q) / m.tc, 1, O) }) }; return { k: fluegelArt(d), H: 1, ...structuredClone(o), o }; }
+// Maße in Metern, mit denen die Werkstatt zeichnet
+export function zeichenMass(d) { const F = form(d), w = fluegelMass(d, F), h = heckMass(d, F, w.delta); return { F, w, h }; }
+
 /* ---------- Flugzeug ---------- */
 // Bausteine für heli.js
 export const H = { get AF() { return AF; }, curve, fuselage, loft, rod, mesh, wheel, surface, std };
@@ -243,14 +276,11 @@ export function buildPlane(d, liv = {}) {
   F.lod = !!liv.lod; MLOFT = liv.lod ? 24 : 44; const fg = fuselage(F), total = fg.index.count, painted = paint(d, liv, false, F); let primed = null; parts.skin = mesh(fg, painted);
 
   // Flügel
-  const half = d.span / 2, sw = d.delta ? 0 : d.sweep * Math.PI / 180, xw = d.wx * L, cm = F.at(xw + d.chord * .35), root0 = d.chord * (d.delta && jet ? 1.86 : 1.14), tipK = small ? (high ? .66 : .56) : .46, brk = small ? (high ? .5 : .08) : .28;
-  const wy = high ? cm.t + (small ? .015 : -.02 - R * .04) : d.wingPos === 'tief' ? cm.b + (d.delta ? .42 : d.chord * .085 + .02) : -R * .05, dih = high ? .028 : d.wingPos === 'tief' ? .1 : .055;
-  const delta = !!d.delta && jet, rootD = d.chord * 1.86;
-  const fix = q => delta ? .07 + .93 * (.42 * (1 - q) ** 4 + .58 * (1 - q)) : q < brk ? 1 : lerp(1, tipK, (q - brk) / (1 - brk)), leX = q => delta ? -xw - rootD + rootD * fix(q) - q * .6 : -xw - Math.tan(sw) * half * q - (1 - fix(q)) * root0 * .28, wzY = z => wy + Math.tan(dih) * Math.abs(z);
+  const { half, sw, xw, cm, root0, tipK, wy, delta, rootD, fix, leX, wzY, neig } = fluegelMass(d, F);
   const wingM = skin(d.mats.fluegel, liv.base || null, false, liv.color), wingP = skin(d.mats.fluegel, null, true), wm = [];
   const clear = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: .2, emissive: c, emissiveIntensity: r });
   for (const z of [1, -1]) {
-    const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wy + Math.tan(dih) * half * q, z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, 1, 0), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
+    const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wzY(half * q), z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, Math.cos(neig(q)), -z * Math.sin(neig(q))), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
     const tip = V(leX(1) - root0 * (delta ? .03 : tipK * .35), wzY(half), z * half);
     if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: liv.color, side: THREE.DoubleSide, roughness: .4 }))); }
     const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 1.6)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
@@ -262,17 +292,15 @@ export function buildPlane(d, liv = {}) {
   const ax = small ? F.roofEnd - .1 : L * .34, ac = F.at(ax); parts.tail.add(rod(V(-ax, ac.t - .02, 0), V(-ax - .18, ac.t + .34, 0), .012, dark()));
 
   // Leitwerk
-  const S = d.span * d.chord * .92, tM = skin(d.mats.leitwerk, liv.base || null, false, liv.color2), finM = skin(d.mats.leitwerk, liv.color, false, liv.color2), tP = skin(d.mats.leitwerk, null, true), tm = [];
+  const { tE, th, tc, fc, te, yb, H, fC, fX, sC, sX } = heckMass(d, F, delta), eigenH = heckForm(d), tM = skin(d.mats.leitwerk, liv.base || null, false, liv.color2), finM = skin(d.mats.leitwerk, liv.color, false, liv.color2), tP = skin(d.mats.leitwerk, null, true), tm = [];
   const add = (st, m) => { const o = mesh(surface(st, true), m); parts.tail.add(o); tm.push(o); o.userData.m = m; return o; };
-  const tE = F.at(L * .95), th = Math.sqrt(S * .2 * 4.2) / 2, tc = S * .2 / (2 * th) * 1.15, fh = Math.sqrt(S * .088 * 1.5), fc = S * .088 / fh * 1.24, te = -L * .995;
-  const stab = (x, y, n = 1) => { for (const z of [1, -1]) add(rounded(q => ({ p: V(x + tc * (1.1 - .36 * q), y, z * th * q * n), c: tc * lerp(1.1, .62, q), n: V(0, 1, 0), t: .72 }), .12), tM); };
+  const stab = (x, y, n = 1) => { for (const z of [1, -1]) add(rounded(q => ({ p: V(x + sX(q), y, z * th * q * n), c: sC(q), n: V(0, 1, 0), t: .72 }), .12), tM); };
   if (d.tailType === 'V' && !delta) for (const z of [1, -1]) { const a = .68, l = th * 1.16; add(rounded(q => ({ p: V(te + tc * (1.34 - .62 * q), tE.m + Math.sin(a) * l * q, z * Math.cos(a) * l * q), c: tc * lerp(1.34, .66, q), n: V(0, Math.cos(a), -z * Math.sin(a)), t: .72 }), .1), finM); }
   else {
-    const sweep = small ? .62 : .46, yb = tE.m, H = fh + (tE.t - tE.m);
-    add(rounded(q => { const c = fc * lerp(1.22, .56, q); return { p: V(te + c + fc * (.02 - q * (sweep - .5)), yb + H * q, 0), c, n: V(0, 0, 1), t: .7 }; }, d.tailType === 'T' ? .04 : .11), finM); if (delta) void 0;
+    add(rounded(q => { return { p: V(fX(q), yb + H * q, 0), c: fC(q), n: V(0, 0, 1), t: .7 }; }, d.tailType === 'T' ? .04 : .11), finM); if (delta) void 0;
     const fl = L * (small ? .15 : .13), fx = te + fc * 1.2, fy = F.at(-fx).t; // Rückenflosse
-    const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, te + fc * lerp(1.22, .56, .42) + fc * (.02 - .42 * (sweep - .5)) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: liv.color, roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; parts.tail.add(fo); tm.push(fo); g.dispose();
-    if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const q = .985, c = fc * lerp(1.22, .56, q); stab(te + c - tc * .62 + fc * (.02 - q * (sweep - .5)), yb + H); parts.tail.add(loft([[te + c * 1.35, yb + H, .01, .01], [te + c * 1.1, yb + H, .07, .06], [te + c * .3, yb + H, .08, .07], [te - .1, yb + H, .01, .01]], liv.color)); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
+    const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, fX(.42) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: liv.color, roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; if (!eigenH) { parts.tail.add(fo); tm.push(fo); } else fo.geometry.dispose(); g.dispose();
+    if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const c = fC(.985); stab(fX(.985) - tc * .62, yb + H); parts.tail.add(loft([[fX(.985) + c * .35, yb + H, .01, .01], [fX(.985) + c * .1, yb + H, .07, .06], [fX(.985) - c * .7, yb + H, .08, .07], [fX(.985) - c - .1, yb + H, .01, .01]], liv.color)); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
   }
   const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 1.2)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
 
