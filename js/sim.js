@@ -43,39 +43,40 @@ export const has = (S, r) => !!(S && S.research.done[r]);
 
 // Hubschrauber: Schwebeleistung aus der Strahltheorie, Vorwärtsflug aus Profil-, Rumpf- und induzierter Leistung
 function heliStats(d, S) {
-  const g = 9.81, rho = 1.225, E = D.ENGINES[d.engine], tp = E.type === 'tp', n = d.engCount, Mt = D.MATERIALS, mr = Mt[d.mats.rumpf], mb = Mt[d.mats.fluegel], kw = E.kw * n * (!tp && has(S, 'lader') ? 1.1 : 1), two = d.heli !== 'heck', R = d.span / 2;
-  const disc = Math.PI * R * R * (d.heli === 'tandem' ? 1.72 : d.heli === 'koax' ? 1.28 : 1), chord = .022 * d.span + .06, blades = d.blades * (two ? 2 : 1), body = d.heli === 'heck' ? d.len * .5 : d.len * .92;
-  const ab = D.abreast(d.dia), rows = Math.ceil(d.seats / ab), cabinNeed = rows * (.78 + d.comfort * .1) + 1.3, cabinHave = body * (d.heli === 'tandem' ? .84 : .86), fuelKg = d.fuel * .76, pax = d.seats * 80, bags = d.seats * 8;
-  const cargoMax = Math.max(0, Math.round((cabinHave - cabinNeed) * Math.PI * (d.dia / 2) ** 2 * .7 * 210 + 60)), cargo = Math.min(d.cargo, cargoMax), cp = D.COCKPIT[d.cockpit], eng = n * E.mass * 1.15, trans = kw * (tp ? .3 : .42) * (two ? 1.15 : 1);
+  const g = 9.81, rho = 1.225, E = D.ENGINES[d.engine], el = E.type === 'el', wh = has(S, 'akku2') ? 440 : 260, multi = d.heli === 'multi', tp = E.type === 'tp' || el, n = d.engCount, Mt = D.MATERIALS, mr = Mt[d.mats.rumpf], mb = Mt[d.mats.fluegel], kw = E.kw * n * (!tp && has(S, 'lader') ? 1.1 : 1), two = d.heli !== 'heck', R = d.span / 2;
+  const disc = Math.PI * R * R * (multi ? 8 * .145 ** 2 * 4 / 4 * 4 : d.heli === 'tandem' ? 1.72 : d.heli === 'koax' ? 1.28 : 1), chord = multi ? .017 * d.span + .03 : .022 * d.span + .06, blades = d.blades * (multi ? 8 * .29 : two ? 2 : 1), body = d.heli === 'heck' ? d.len * .5 : d.len * .92;
+  const ab = D.abreast(d.dia), rows = Math.ceil(d.seats / ab), cabinNeed = rows * (.78 + d.comfort * .1) + 1.3, cabinHave = body * (d.heli === 'tandem' ? .84 : .86), fuelKg = d.fuel * (el ? 1 : .76), pax = d.seats * 80, bags = d.seats * 8;
+  const cargoMax = Math.max(0, Math.round((cabinHave - cabinNeed) * Math.PI * (d.dia / 2) ** 2 * .7 * 210 + 60)), cargo = Math.min(d.cargo, cargoMax), cp = D.COCKPIT[d.cockpit], eng = n * E.mass * 1.15, trans = kw * (multi ? .12 : tp ? .3 : .42) * (two ? 1.15 : 1) + (multi ? d.span * 9 : 0);
   let mtow = 1500, m = {}; for (let i = 0; i < 16; i++) { const k = (mtow / 1000) ** .22; m.rumpf = 6.4 * Math.PI * d.dia * (body + (d.heli === 'heck' ? d.len * .16 : 0)) * .8 * k * mr.mass; m.fluegel = blades * R * chord * 21 * mb.mass * (mtow / 3000) ** .12 + mtow * .028; m.leitwerk = d.heli === 'heck' ? mtow * .012 + 8 : mtow * .008; m.gear = mtow * (d.skids ? .018 : .036); m.oew = m.rumpf + m.fluegel + m.leitwerk + m.gear + eng + trans + 40 + cp.mass + D.CARGO[d.door].mass + d.seats * (10 + d.comfort * 6); mtow = m.oew + pax + bags + fuelKg + cargo; }
   const W = mtow * g, sol = blades * chord * R / disc, tipV = 205, Pi = W * Math.sqrt(W / (2 * rho * disc)) * 1.17 * (d.heli === 'koax' ? 1.06 : 1), P0 = rho * disc * tipV ** 3 * sol * .0105 / 8 * (1 + (d.comfort > 1 ? .01 : 0)), tailP = d.heli === 'heck' ? .1 : .03, Phov = (Pi + P0) * (1 + tailP) / .96, ratio = kw * 1000 * .92 / Phov;
-  const hover = clamp((1 - (1 / Math.max(.3, ratio)) ** .78) * 11500, 0, 6200), f = .22 + d.dia ** 2 * (.15 + .05 * (1 - d.nose)) * (d.heli === 'tandem' ? 1.35 : 1) + (d.skids ? .12 : .2) + (two ? .18 : .08), need = v => (.5 * rho * f * v ** 3 + P0 * (1 + 4.65 * (v / tipV) ** 2) + W * W / (2 * rho * disc * v)) * (1 + tailP * .5) / .96;
-  const vAt = P => { let v = 20; for (let x = 20; x < 110; x += .25) if (need(x) <= P) v = x; return v; }, cap = (62 + d.blades * 3.2 + (two ? 5 : 0)), vmax = Math.min(vAt(kw * 920), cap * 1.1) * 3.6, cruise = Math.min(vAt(kw * 700), cap) * 3.6, v = cruise / 3.6, burn = Math.max(need(v) / 1000 / .9, kw * .35) * E.sfc * (tp ? 1.12 : 1) / .76, range = d.fuel * .88 / burn * cruise, climb = (kw * 920 - need(28)) / W, load = W / (.5 * rho * disc * sol * tipV * tipV * .55);
+  const hover = clamp((1 - (1 / Math.max(.3, ratio)) ** .78) * 11500, 0, 6200), f = .22 + d.dia ** 2 * (.15 + .05 * (1 - d.nose)) * (d.heli === 'tandem' ? 1.35 : 1) + (d.skids ? .12 : .2) + (two ? .18 : .08), need = v => multi ? (.5 * rho * (.3 + d.dia ** 2 * .07) * v ** 3 + 2 * W * W / (rho * Math.PI * .7 * d.span * d.span * v)) / .78 : (.5 * rho * f * v ** 3 + P0 * (1 + 4.65 * (v / tipV) ** 2) + W * W / (2 * rho * disc * v)) * (1 + tailP * .5) / .96;
+  const vAt = P => { let v = 20; for (let x = 20; x < 110; x += .25) if (need(x) <= P) v = x; return v; }, cap = (62 + d.blades * 3.2 + (two ? 5 : 0)), vmax = Math.min(vAt(kw * 920), cap * 1.1) * 3.6, cruise = Math.min(vAt(kw * 700), cap) * 3.6, v = cruise / 3.6, burn = Math.max(need(v) / 1000 / .9, kw * .35) * E.sfc * (tp ? 1.12 : 1) / .76, range = el ? Math.max(0, d.fuel * wh * .82 / 1000 - Phov / 1000 * .045) / (need(v) / 900) * cruise : d.fuel * .88 / burn * cruise, climb = (kw * 920 - (multi ? Phov * .8 : need(28))) / W, load = W / (.5 * rho * disc * sol * tipV * tipV * .55);
   const xm = d.heli === 'heck' ? d.wx * d.len : d.len * .46, L = d.len, xs = [[m.rumpf, .36 * L], [m.fluegel + trans, xm], [m.leitwerk, .96 * L], [eng, xm + .05 * L], [40 + cp.mass + d.seats * 90, (d.heli === 'heck' ? .25 : .42) * L], [bags + cargo, (d.heli === 'heck' ? .34 : .48) * L], [fuelKg, d.heli === 'heck' ? .4 * L : .47 * L], [m.gear, xm]], cg = xs.reduce((a, [q, x]) => a + q * x, 0) / xs.reduce((a, [q]) => a + q, 0), margin = 17 + (xm - cg) / (d.heli === 'heck' ? .045 * L : .14 * L) * 12;
-  const mat = ['fluegel', 'rumpf', 'leitwerk'], air = mat.reduce((a, k) => a + m[k], 0), life = mat.reduce((a, k) => a + m[k] * Mt[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * clamp(1.5 - load * .5, .75, 1.08), noise = E.noise + 8 + (n - 1) * 3 - d.blades * 1.4;
-  const matTotal = Math.round(mat.reduce((a, k) => a + m[k] * Mt[d.mats[k]].cost, 0) * 15 + n * E.price * 1.05 + trans * 130 + blades * R * 620 * mb.cost + cp.cost + d.seats * (90 + d.comfort * 230) + m.gear * 14 + D.CARGO[d.door].cost), labor = Math.round((60 + air * .3 * Math.min(2, 1 + Math.max(0, air - 1500) / 6000) + trans * .16 + n * 20 + blades * 7 + d.seats * 2.6) * (has(S, 'lehrenbau') ? .85 : 1)), hour = burn * .55 + 34 + matTotal * .00042 / life * 3, warns = [], block = [];
+  const mat = ['fluegel', 'rumpf', 'leitwerk'], air = mat.reduce((a, k) => a + m[k], 0), life = mat.reduce((a, k) => a + m[k] * Mt[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * clamp(1.5 - load * .5, .75, 1.08), noise = E.noise + (multi ? 12 : 8) + (n - 1) * 3 - d.blades * 1.4;
+  const matTotal = Math.round(mat.reduce((a, k) => a + m[k] * Mt[d.mats[k]].cost, 0) * 15 + n * E.price * 1.05 + (el ? d.fuel * 40 : 0) + trans * 130 + blades * R * 620 * mb.cost + cp.cost + d.seats * (90 + d.comfort * 230) + m.gear * 14 + D.CARGO[d.door].cost), labor = Math.round((60 + air * .3 * Math.min(2, 1 + Math.max(0, air - 1500) / 6000) + trans * .16 + n * 20 + blades * 7 + d.seats * 2.6) * (has(S, 'lehrenbau') ? .85 : 1)), hour = (el ? need(v) / 900 * .11 + d.fuel * .012 : burn * .55) + 34 + matTotal * .00042 / life * 3, warns = [], block = [];
   if (cabinNeed > cabinHave + .01) block.push(`Kabine passt nicht: ${fx((cabinNeed - cabinHave) * (d.heli === 'heck' ? 2.3 : 1.2), 1)} m Länge fehlen`); if (d.heli === 'heck' && R > d.len * .64) block.push('Der Hauptrotor trifft den Heckrotor: Rumpf verlängern oder Rotor verkleinern'); if (d.heli === 'tandem' && d.span > d.len * 1.5) block.push('Die Rotoren überlappen zu weit: Rumpf verlängern oder Rotor verkleinern'); if (ratio < 1.02) block.push('Zu wenig Leistung: kann nicht schweben'); if (E.type === 'jet') block.push('Hubschrauber brauchen einen Kolbenmotor oder eine Wellenturbine');
-  if (ratio >= 1.02 && hover < 500) warns.push({ id: 'power', t: 'Schwebt nur knapp über dem Meeresspiegel' }); if (load > 1) warns.push({ id: 'struktur', bad: 1, t: 'Blätter überlastet: mehr Blätter oder größerer Rotor' }); if (d.cargo > cargoMax) warns.push({ id: 'cargo', t: `Laderaum fasst nur ${cargoMax} kg Fracht` }); if (margin < 5) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit vorn: hecklastig' }); if (margin > 34) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit hinten: kopflastig' }); if (d.cockpit < 1) warns.push({ id: 'cockpit', t: 'Ohne Instrumente keine Zulassung' }); if (mtow > mr.maxMtow) warns.push({ id: 'struktur', bad: 1, t: `Material nur bis ${Math.round(mr.maxMtow)} kg ausgelegt` });
+  if (multi && !el) block.push('Ein Lufttaxi braucht Elektromotoren'); if (ratio >= 1.02 && hover < 500) warns.push({ id: 'power', t: 'Schwebt nur knapp über dem Meeresspiegel' }); if (load > 1) warns.push({ id: 'struktur', bad: 1, t: 'Blätter überlastet: mehr Blätter oder größerer Rotor' }); if (d.cargo > cargoMax) warns.push({ id: 'cargo', t: `Laderaum fasst nur ${cargoMax} kg Fracht` }); if (margin < 5) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit vorn: hecklastig' }); if (margin > 34) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit hinten: kopflastig' }); if (d.cockpit < 1) warns.push({ id: 'cockpit', t: 'Ohne Instrumente keine Zulassung' }); if (mtow > mr.maxMtow) warns.push({ id: 'struktur', bad: 1, t: `Material nur bis ${Math.round(mr.maxMtow)} kg ausgelegt` });
   return { heli: 1, jet: false, tp, area: disc, AR: 0, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway: 30, climb: ratio < 1.02 ? 0 : Math.max(.7, climb), hover: Math.round(hover / 10) * 10, ratio, load, margin, cg: cg / L, np: xm / L, cargoMax, freeCargo: cargo, abreast: ab, rows, matTotal, labor, life, noise, hour, seatKm: hour / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: 0, prop: R, limit: mr.maxMtow };
 }
 export function computeStats(d, S) {
   if (d.heli) return heliStats(d, S);
+  const dia0 = d.dia; let lay = null; if (d.nur) { lay = D.cabinLayout(d); d = { ...d, dia: 6 }; }
   const g = 9.81, rho = 1.225, E = D.ENGINES[d.engine], M = D.MATERIALS;
-  const jet = E.type === 'jet', tp = E.type === 'tp', press = !!d.press, n = d.engCount, kw = jet ? 0 : E.kw * n * (!tp && has(S, 'lader') ? 1.1 : 1), T0 = jet ? E.kn * n * 1000 : 0, rc = jet ? (press ? .41 : .9) : tp ? (press ? .7 : 1) : rho;
+  const el = E.type === 'el', h2 = !!d.h2 && !el, jet = E.type === 'jet', tp = E.type === 'tp' || el, press = !!d.press, n = d.engCount, kw = jet ? 0 : E.kw * n * (!tp && has(S, 'lader') ? 1.1 : 1), T0 = jet ? E.kn * n * 1000 : 0, rc = jet ? (press ? .41 : .9) : tp ? (press ? .7 : 1) : rho;
   const area = d.span * d.chord * .92, AR = d.span * d.span / area;
-  const dd = !!d.doppel, delta = !!d.delta && jet, wet = Math.PI * d.dia * d.len * .8 * (dd ? 1.19 : 1), tailA = area * (delta ? .1 : d.tailType === 'V' ? .25 : .29);
-  const abreast = D.abreast(d.dia), cab = D.cabinLayout(d), cc = d.cab, wide = d.dia >= 3;
+  const dd = !!d.doppel, delta = !!d.delta && jet, wet = Math.PI * d.dia * d.len * .8 * (d.nur ? .78 : dd ? 1.19 : 1), tailA = area * (d.nur ? .07 : delta ? .1 : d.tailType === 'V' ? .25 : .29);
+  const abreast = D.abreast(dia0), cab = lay || D.cabinLayout(d), cc = d.cab, wide = d.dia >= 3;
   const rows = Math.ceil(d.seats / abreast), cabinNeed = Math.max(cab.len, dd && cc ? (cc.o || 0) * cc.py + 7 : 0), upS = D.upperSeats(d);
-  const cabinHave = d.len * (wide ? .68 : .53) - (n === 1 ? .5 : 0);
-  const fuelKg = d.fuel * .72, pax = d.seats * 80, bags = d.seats * 15;
+  const tankL = h2 ? d.fuel / 1000 / (Math.PI * (d.dia / 2) ** 2 * .78) : 0, cabinHave = d.len * (d.nur ? .62 : wide ? .68 : .53) - (n === 1 ? .5 : 0) - tankL;
+  const fuelKg = d.fuel * (el ? 1 : h2 ? .071 * 1.75 : .72), pax = d.seats * 80, bags = d.seats * 15;
   const vol = Math.max(0, (d.len * (wide ? .7 : .68) - cabinNeed) * Math.PI * (d.dia / 2) ** 2 * .62) + (wide ? d.len * .6 * d.dia ** 2 * .13 : 0);
   const cargoMax = Math.max(0, Math.round(vol * 165 - bags));
   const cargo = Math.min(d.cargo, cargoMax);
 
   const eng = n * E.mass * 1.28, cp = D.COCKPIT[d.cockpit];
-  let cabin = (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, d.dia) * (D.CLASSES[k].mass - 3), 0) + upS * 12 + cc.wc * 90 + cc.gal * 260 : d.seats * (9 + d.comfort * 6)) + 25 + cp.mass + D.CARGO[d.door].mass + d.seats * 3;
+  let cabin = (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * (D.CLASSES[k].mass - 3), 0) + upS * 12 + cc.wc * 90 + cc.gal * 260 : d.seats * (9 + d.comfort * 6)) + 25 + cp.mass + D.CARGO[d.door].mass + d.seats * 3;
   const inb = jet && d.engPos === 'rumpf', ab = inb && d.ab && has(S, 'nachbrenner'); if (d.mil === 'see') cabin += 420; if (inb) cabin += d.mil === 'jaeger' ? 1100 : 260;
-  const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
+  if (h2) cabin += 60; const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
   cabin += d.seats * (wi.mass || 0) + (dr.mass || 0);
   let mtow = 1200, m = {};
   for (let i = 0; i < 14; i++) {
@@ -98,11 +99,12 @@ export function computeStats(d, S) {
   const indD = 2 * W * W / (rc * Math.PI * e * d.span * d.span), jetV = T => { const a = .5 * rc * f, q = T * T - 4 * a * indD; return q > 0 ? Math.sqrt((T + Math.sqrt(q)) / (2 * a)) : Math.sqrt(T / (2 * a)) * .8; };
   const mach = ((inb ? .775 : .715) + d.sweep * .0042 + (has(S, 'laminar') ? .012 : 0)) * (press ? 297 : 328), Ta = T0 * .9 * (rc / rho) ** .75;
   const machM = ab ? (.86 + d.sweep * .0125 + d.nose * .1) * 295 * clamp(T0 * 1.45 / (W * .55), .75, 1.1) : mach;
-  let sst = 0, vmax = (jet ? Math.min(jetV(Ta * (ab ? 2.4 : 1)), machM) : speedAt(kw * (tp ? .88 : 1), rc)) * 3.6, cruise = (jet ? Math.min(jetV(Ta * .86), mach * .95) : speedAt(kw * (tp ? .66 : .68), rc)) * 3.6;
+  let sst = 0, vmax = (jet ? Math.min(jetV(Ta * (ab ? 2.4 : 1)), machM) : speedAt(kw * (tp ? .88 : 1), rc)) * 3.6, cruise = (jet ? Math.min(jetV(Ta * .86), mach * .95) : speedAt(kw * (el ? .42 : tp ? .66 : .68), rc)) * 3.6;
   // Überschall: dünne Luft in 17 km Höhe, Wellenwiderstand, Hitzegrenze der Haut
   if (delta) { const fS = f * 1.28 + area * .0012, cap = { alu: 2.04, titan: 2.5, cfk: 1.75, stahl: 1.9, holz: .8 }[d.mats.rumpf] * 295, vS = Math.sqrt(T0 * .29 / (.5 * .125 * fS)); if (vS > 380 && press) { cruise = Math.min(vS, cap) * 3.6; vmax = cruise * 1.05; sst = fS; } else cruise = Math.min(cruise, 900); }
-  const vc = cruise / 3.6, burn = (jet ? E.sfc * (sst ? .5 * .125 * sst * vc * vc + 2 * W * W / (.125 * Math.PI * .5 * d.span * d.span) / (vc * vc) : .5 * rc * f * vc * vc + indD / (vc * vc)) / 1000 : kw * (tp ? .66 : .68) * E.sfc) / .72; // l/h
-  const range = d.fuel * .86 / burn * cruise * (jet ? 1.06 : 1);
+  const vc = cruise / 3.6; let burn = (jet ? E.sfc * (sst ? .5 * .125 * sst * vc * vc + 2 * W * W / (.125 * Math.PI * .5 * d.span * d.span) / (vc * vc) : .5 * rc * f * vc * vc + indD / (vc * vc)) / 1000 : kw * (tp ? .66 : .68) * E.sfc) / .72; // l/h
+  if (h2) burn *= 3.62; const wh = has(S, 'akku2') ? 440 : 260, Pel = el ? kw * .42 : 0; if (el) burn = Pel * .2;
+  const range = el ? d.fuel * wh * .84 / 1000 / Pel * cruise : d.fuel * .86 / burn * cruise * (jet ? 1.06 : 1);
   const cl = (1.5 + (has(S, 'klappen') ? .38 : 0) + (wide ? .7 : 0)) * Math.cos(d.sweep * Math.PI / 180) ** 1.4 * (delta ? .62 : 1);
   const vs = Math.sqrt(2 * W / (rho * area * cl)), thrust = jet ? T0 * (ab ? 1.35 : .93) : kw * 600 / (vs * .85);
   const roll = 1.44 * W * W / (g * rho * area * cl * thrust);
@@ -115,7 +117,7 @@ export function computeStats(d, S) {
   const xe = inb ? .66 * L : n === 1 ? .07 * L : jet && d.engPos !== 'fluegel' ? .76 * L : d.wx * L - .25;
   const xs = [[m.rumpf, (dd ? .52 : wide ? .47 : .44) * L], [m.fluegel + m.gear, xw + .16 * d.chord], [m.leitwerk, .93 * L], [eng, xe], [cabin + pax + m.sys, (inb ? .46 : dd ? .55 : wide ? .5 : .4) * L], [bags + cargo, (wide ? .52 : .58) * L], [fuelKg, xw + .1 * d.chord]];
   const cg = xs.reduce((a, [q, x]) => a + q * x, 0) / xs.reduce((a, [q]) => a + q, 0);
-  const np = delta ? xw + .16 * d.chord : xw + .42 * tailA * (.93 * L - xw) / area;
+  const np = d.nur ? xw + .3 * d.chord : delta ? xw + .16 * d.chord : xw + .42 * tailA * (.93 * L - xw) / area;
   const margin = (np - cg) / d.chord * 100;
 
   const cracks = press && ['rect', 'panorama'].includes(d.win || 'rect');
@@ -125,15 +127,17 @@ export function computeStats(d, S) {
   const matCost = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].cost, 0) * 13;
   const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * (wi.life || 1) * (dr.life || 1) * (cracks ? .62 : 1) * (E.own ? clamp(.82 + .18 * E.life, .85, 1.06) : 1);
   const time = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].time, 0) / air;
-  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : 1.05) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, d.dia) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
+  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : h2 ? 1.3 : 1.05) + (el ? d.fuel * 17 : h2 ? d.fuel * 3.6 : 0) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
   const labor = Math.round((34 + air * .2 * Math.min(2.2, 1 + Math.max(0, air - 1500) / 6000) * time + n * 14 + d.seats * 2.6 + (d.retract ? 20 : 0) + (press ? wet * 1.3 : 0) + (jet ? n * 70 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
-  const noise = E.noise + (n - 1) * 3;
-  const cost100 = burn * .55 + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
+  const noise = E.noise + (n - 1) * 3 - (d.nur ? 9 : 0);
+  const cost100 = burn * (h2 ? .17 : .55) + (el ? d.fuel * .006 : 0) + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
   const freeCargo = cargo;
 
   const warns = [], block = [];
   if (cabinNeed > cabinHave + .01) block.push(`Kabine passt nicht: ${fx(cabinNeed - cabinHave, 1)} m Rumpf fehlen`);
   if (cc && !d.seats === false && cc.wc * 55 < d.seats) warns.push({ id: 'wc', t: `Zu wenige Toiletten: eine für ${Math.round(d.seats / Math.max(1, cc.wc))} Leute` });
+  if (d.h2 && el) block.push('Elektromotoren brauchen keinen Wasserstofftank');
+  if (h2 && !jet && !tp) block.push('Wasserstoff geht nur mit Turbinen');
   if (dd && d.dia < 6.3) block.push('Zwei Decks brauchen mindestens 6,30 m Durchmesser');
   if (delta && ['f95', 'f220', 'f320', 'f45', 'f16'].includes(d.engine)) warns.push({ id: 'delta', bad: 1, t: 'Dieser Turbofan ist zu dick für Überschall' });
   if (delta && !sst) warns.push({ id: 'sst', t: 'Zu wenig Schub: bleibt unter der Schallgrenze' });
@@ -177,9 +181,9 @@ export function access(r) {
 /* ---------- Kundenwert ---------- */
 const press = d => !!d.press;
 export const segOpen = (S, k) => yearOf(S) >= (D.SEGMENTS[k].from || 0);
-export const limits = S => ({ ...D.LIMITS, ...(has(S, 'druckkabine') ? D.LIMITS_BIG : {}), ...(has(S, 'verkehr') ? D.LIMITS_AIR : {}), ...(has(S, 'grossraum') ? D.LIMITS_WIDE : {}), ...(has(S, 'ueberschall') ? D.LIMITS_SST : {}), ...(has(S, 'doppeldeck') ? D.LIMITS_DD : {}), blades: [2, 7, 1, ''], sweep: [0, has(S, 'hochleistung') ? 50 : has(S, 'pfeil') ? 35 : 20, 1, '°'] });
+export const limits = S => ({ ...D.LIMITS, ...(has(S, 'druckkabine') ? D.LIMITS_BIG : {}), ...(has(S, 'verkehr') ? D.LIMITS_AIR : {}), ...(has(S, 'grossraum') ? D.LIMITS_WIDE : {}), ...(has(S, 'ueberschall') ? D.LIMITS_SST : {}), ...(has(S, 'doppeldeck') ? D.LIMITS_DD : {}), ...(has(S, 'nurfluegel') ? { dia: [1, 13, .05, 'm'], chord: [1, 17, .05, 'm'] } : {}), ...(has(S, 'wasserstoff') ? { fuel: [50, 420000, 250, 'l'] } : {}), blades: [2, 7, 1, ''], sweep: [0, has(S, 'hochleistung') ? 50 : has(S, 'pfeil') ? 35 : 20, 1, '°'] });
 // Rumpf- und Rotorgrenzen für Hubschrauber
-export const heliLimits = S => { const g = has(S, 'grossrotor'); return { seats: [0, g ? 44 : 15, 1, ''], len: [7, g ? 20 : 14, .1, 'm'], dia: [1.3, g ? 3 : 2.3, .05, 'm'], span: [8, g ? 26 : 16, .1, 'm'], fuel: [80, g ? 6000 : 1500, 10, 'l'], cargo: [0, g ? 12000 : 1800, 20, 'kg'], wx: [.2, .55, .005, ''] }; };
+export const heliLimits = S => { const g = has(S, 'grossrotor'); return { seats: [0, g ? 44 : 15, 1, ''], len: [6, g ? 20 : 14, .1, 'm'], dia: [1.3, g ? 3 : 2.3, .05, 'm'], span: [7, g ? 26 : 16, .1, 'm'], fuel: [80, g ? 6000 : 1500, 10, 'l'], cargo: [0, g ? 12000 : 1800, 20, 'kg'], wx: [.2, .55, .005, ''] }; };
 export const sizeOf = d => d.len > 36 || d.span > 38 ? 2 : d.len > 18 || d.span > 27 ? 1 : 0;
 export const isBig = d => sizeOf(d) > 0;
 // Was Airlines mit der Kabine verdienen, in Economy-Sitzen. Zu viel Luxus bleibt leer.
@@ -188,9 +192,15 @@ export function cabinUnits(d, seg) {
   for (const k of ['f', 'b']) { const good = Math.min(n[k], d.seats * cap[k]); u += good * D.CLASSES[k].pay + (n[k] - good) * 1.1; }
   return u * clamp(.9 + (c.py - .74) * (seg === 'lang' ? 1.1 : .7), .88, 1.04) * clamp(.8 + .2 * c.wc * 50 / Math.max(1, d.seats), .8, 1) * clamp((seg === 'lang' ? .82 : .93) + c.gal * (seg === 'lang' ? 15 : 6) / Math.max(1, d.seats), .8, 1.02);
 }
-export function valueFor(seg, d, s, S) {
+export const isGreen = d => !!d.h2 || D.ENGINES[d.engine]?.type === 'el';
+// Ab 2015 zahlen Kunden mehr für saubere Antriebe, ab 2028 weniger für Kerosin
+export const greenFactor = (d, S) => { const y = yearOf(S); return isGreen(d) ? 1 + clamp((y - 2013) * .018, 0, .42) : 1 - clamp((y - 2028) * .012, 0, .3); };
+export const valueFor = (seg, d, s, S) => baseValue(seg, d, s, S) * greenFactor(d, S);
+function baseValue(seg, d, s, S) {
   if (d.heli) {
     if (!D.SEGMENTS[seg].heli || d.cockpit < 1) return 0; const q = .84 * D.DIFF[S.diff].value * (S.market?.[seg] || 1), lf = .8 + .2 * clamp(s.life, .4, 1.3), hv = clamp(.72 + s.hover / 7500, .72, 1.25);
+    if (seg === 'taxi') { if (s.noise > 88 || d.seats < 2 || d.seats > 9 || s.range < 60) return 0; return (d.seats * 72000 + 130000) * clamp(.75 + s.range / 500, .8, 1.15) * clamp(1.9 - s.noise * .0115, .75, 1.15) * [.95, 1, 1.05][d.comfort] * lf * q; }
+    if (d.heli === 'multi' && seg !== 'rettung') return 0;
     if (seg === 'rettung') { if (d.seats < 3 || d.seats > 15) return 0; return (52000 + d.seats * 11500 + (s.tp ? 110000 : 0) + s.freeCargo * 20) * hv * clamp(.55 + s.cruise / 420, .8, 1.2) * clamp(1.3 - s.noise * .0035, .9, 1.06) * lf * q; }
     if (seg === 'offshore') { if (d.seats < 6) return 0; return (d.seats * 25500 + s.freeCargo * 45 + 52000) * clamp(.65 + s.range / 1700, .7, 1.25) * clamp(.6 + s.cruise / 560, .85, 1.1) * (d.engCount > 1 ? 1.08 : .8) * [.92, 1, 1.05][d.comfort] * lf * q; }
     if (d.seats > 2 || s.freeCargo < 700) return 0; return (s.freeCargo * 148 + 90000) * hv * lf * q;
@@ -217,8 +227,8 @@ export function valueFor(seg, d, s, S) {
     let v = 162000 + Math.min(d.seats, 12) * 12300; v *= clamp(.34 + s.cruise / 1180, .6, 1.16); v *= clamp(.58 + s.range / 5600, .65, 1.3); v *= [.72, .88, 1.05][d.comfort]; v *= press(d) ? 1 : .6; v *= .84 + .16 * life; v *= clamp(1.25 - s.noise * .0025, .92, 1.06); if (d.cockpit > 1) v *= 1.06; return v * k;
   }
   if (seg === 'kurz' || seg === 'lang') {
-    const lang = seg === 'lang'; if (!press(d) || d.cockpit < 1 || s.cruise > 1100 || s.cruise < 600 || (lang ? d.seats < 90 || s.range < 4200 : d.seats < 70 || d.seats > 240 || s.range < 1100)) return 0;
-    let v = cabinUnits(d, seg) * (lang ? 14300 : 10000) + s.freeCargo * (lang ? 64 : 40) * (1 + D.CARGO[d.door].f * .06) + (lang ? 300000 : 165000); if (d.doppel) v *= 1.22;
+    if (d.h2 && seg === 'lang' && s.range < 5000) return 0; const lang = seg === 'lang'; if (!press(d) || d.cockpit < 1 || s.cruise > 1100 || s.cruise < 600 || (lang ? d.seats < 90 || s.range < 4200 : d.seats < 70 || d.seats > 240 || s.range < 1100)) return 0;
+    let v = cabinUnits(d, seg) * (lang ? 14300 : 10000) + s.freeCargo * (lang ? 64 : 40) * (1 + D.CARGO[d.door].f * .06) + (lang ? 300000 : 165000); if (d.doppel) v *= 1.22; if (d.nur) v *= 1.1;
     v *= clamp(1.34 - s.seatKm * (lang ? .09 : .1), .5, 1.22); v *= lang ? clamp(.42 + s.range / 11500, .6, 1.25) : clamp(.78 + s.range / 13000, .8, 1.12); v *= clamp(.6 + s.cruise / 2150, .8, 1.06); v *= .78 + .22 * life; if (d.cockpit > 1) v *= 1.05; return v * k;
   }
   if (seg === 'ueber') {
@@ -275,7 +285,7 @@ export const model = (S, id) => S.models.find(m => m.id === id);
 const mile = (S, id, t) => { if (!S.miles[id]) { S.miles[id] = Math.floor(S.day); S.rep = clamp(S.rep + 3, 0, 100); say(S, { type: 'mile', stop: 1, kind: 'good', title: 'Meilenstein', t }); } };
 
 /* ---------- Entwicklung ---------- */
-export function devEffort(s, d, S) { const first = S.models.length === 0; return Math.round((50 + Math.pow(s.mtow, .62) * 2.9 * (d.engCount > 1 ? 1.15 : 1) * (s.jet ? 1.35 : s.tp ? 1.12 : 1) * (d.press ? 1.1 : 1) * bulk(s.mtow) * (d.heli ? 2.6 : d.delta ? 3.6 : d.doppel ? 1.15 : 1) * (d.base ? (d.seats === 0 ? .3 : .36) : 1)) * (first ? .7 : 1)); }
+export function devEffort(s, d, S) { const first = S.models.length === 0; return Math.round((50 + Math.pow(s.mtow, .62) * 2.9 * (d.engCount > 1 ? 1.15 : 1) * (s.jet ? 1.35 : s.tp ? 1.12 : 1) * (d.press ? 1.1 : 1) * bulk(s.mtow) * (d.heli ? 2.6 : d.nur ? 1.5 : d.h2 ? 1.5 : d.delta ? 3.6 : d.doppel ? 1.15 : 1) * (d.base ? (d.seats === 0 ? .3 : .36) : 1)) * (first ? .7 : 1)); }
 export const devCost = (s, d, S) => Math.round(devEffort(s, d, S) * 55 * Math.min(3, bulk(s.mtow)));
 export const protoCost = s => Math.round(s.matTotal * 1.9);
 export function startProject(S, d) {
@@ -629,9 +639,9 @@ function rivalsMonth(S) {
 }
 // Aussehen eines Konkurrenzmodells, immer gleich bei gleichem Startwert
 export function rivalDesign(mo) {
-  const u = n => hash(mo.s, n), p = { schule: 'schule', privat: 'reise', airline: 'linie', fracht: 'linie', business: 'business', kurz: 'kurzjet', lang: mo.y < 1969 ? 'langjet' : 'grossraum', ueber: 'ueber', rettung: mo.y < 1956 ? 'hleicht' : 'hmittel', offshore: 'hmittel', kran: 'hlast', gfracht: mo.y < 1969 ? 'langjet' : 'grossraum', regional: mo.y < 1957 ? 'regio' : 'regiojet' }[mo.seg], d = fresh(p), W = ['rect', 'oval', 'rund', 'panorama', ...(mo.y >= 1965 ? ['modern', 'modern'] : [])];
+  const u = n => hash(mo.s, n), p = { schule: 'schule', privat: 'reise', airline: 'linie', fracht: 'linie', business: 'business', kurz: 'kurzjet', lang: mo.y < 1969 ? 'langjet' : 'grossraum', ueber: 'ueber', taxi: 'taxi', rettung: mo.y < 1956 ? 'hleicht' : 'hmittel', offshore: 'hmittel', kran: 'hlast', gfracht: mo.y < 1969 ? 'langjet' : 'grossraum', regional: mo.y < 1957 ? 'regio' : 'regiojet' }[mo.seg], d = fresh(p), W = ['rect', 'oval', 'rund', 'panorama', ...(mo.y >= 1965 ? ['modern', 'modern'] : [])];
   if (['kurz', 'lang', 'gfracht'].includes(mo.seg)) { d.nose = .35 + u(3) * .5; if (u(7) < .3 && d.engCount === 2) { d.engPos = 'heck'; d.tailType = 'T'; } if (mo.y < 1964) { d.engine = 'j75'; d.win = 'oval'; } if (mo.seg === 'gfracht') { d.cab = null; d.seats = 0; d.cargo = 1e5; d.door = d.buckel ? 5 : 2; d.cargo = computeStats(d, null).cargoMax * .6 | 0; } d.wx = autoBalance(d, null); return d; }
-  if (d.heli) { d.nose = .3 + u(3) * .6; if (d.heli === 'heck') d.blades = 3 + Math.floor(u(4) * 3); d.skids = u(5) < .5; if (p === 'hmittel' && mo.seg === 'rettung') { d.seats = 8; d.fuel = 900; } d.wx = autoBalance(d, null); return d; }
+  if (d.heli) { d.nose = .3 + u(3) * .6; if (d.heli === 'multi') { d.len = 7 + Math.round(u(1) * 8) / 10; d.wx = autoBalance(d, null); return d; } if (d.heli === 'heck') d.blades = 3 + Math.floor(u(4) * 3); d.skids = u(5) < .5; if (p === 'hmittel' && mo.seg === 'rettung') { d.seats = 8; d.fuel = 900; } d.wx = autoBalance(d, null); return d; }
   if (mo.seg === 'ueber') { d.len = 58 + Math.round(u(1) * 40) / 10; d.wx = autoBalance(d, null); return d; }
   if (d.press) { d.len = Math.round(d.len * (.95 + u(1) * .14) * 10) / 10; d.span = Math.round(d.span * (.95 + u(2) * .14) * 10) / 10; d.nose = .4 + u(3) * .6; d.tailType = u(7) < .5 ? 'T' : 'std'; if (d.engine[0] === 'j' && d.tailType === 'std' && u(8) < .6) d.engPos = 'fluegel'; if (mo.y >= 1964 && d.engine[0] === 'j') d.engine = d.engine === 'j14' ? 'f16' : 'f45'; d.win = mo.y >= 1965 ? 'modern' : 'oval'; d.wx = autoBalance(d, null); return d; }
   d.len = Math.round(d.len * (.94 + u(1) * .2) * 10) / 10; d.span = Math.round(d.span * (.94 + u(2) * .16) * 10) / 10; d.nose = u(3); d.tail = u(4); d.wingPos = u(5) < .5 ? 'hoch' : 'tief'; d.win = W[Math.floor(u(6) * W.length)]; d.tailType = u(7) < .2 ? 'T' : 'std'; d.shield = u(8) < .5 ? 'rund' : 'geteilt'; d.pdoor = ['std', 'treppe', 'doppel'][Math.floor(u(9) * 3)]; d.comfort = u(10) < .5 ? 1 : 0;

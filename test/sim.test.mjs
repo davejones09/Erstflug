@@ -163,3 +163,13 @@ console.log('OK Großprojekte');
   for (let i = 0; i < 2600 && m.sold < 3; i++) { G.tick(S); S.inbox = []; S.cash = 9e7; if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { const c = D.TESTS[id].cond; G.planTest(S, m, id, c === 'schnee' || c === 'kalt' ? 'frost' : c === 'regen' ? 'kap' : undefined); break; } for (const q of [...S.inquiries]) G.bid(S, q, q.guess * .9); } assert.ok(m.sold >= 3, 'Hubschrauber verkauft ' + m.phase + JSON.stringify(m.tests));
 }
 console.log('OK Hubschrauber');
+
+/* ---------- Zukunft ---------- */
+{
+  const S = G.newGame({ name: 'Z', loc: 'mitte', diff: 'normal', seed: 9 }); S.cash = 9e8; S.day = 82 * 365; for (const k of Object.keys(D.RESEARCH)) if (k !== 'akku2') S.research.done[k] = 1;
+  const show = (n, d) => { d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30; console.log(n, JSON.stringify({ wx: d.wx, sitze: d.seats, t: s.mtow, leer: s.oew, kmh: s.cruise | 0, km: s.range | 0, bahn: s.runway, schwebe: s.hover, steig: +s.climb.toFixed(1), margin: s.margin | 0, db: s.noise | 0, sk: +s.seatKm.toFixed(2), kosten: c | 0, arbeit: s.labor, entw: G.devCost(s, d, S), wert: Object.fromEntries(Object.keys(D.SEGMENTS).map(k => [k, +(G.valueFor(k, d, s, S) / c).toFixed(2)]).filter(x => x[1])) }), s.warns.map(w => w.t), s.block); return s; };
+  for (const p of Object.keys(D.PROFILES).filter(p => D.PROFILES[p].zk)) { const s = show(p, G.fresh(p)); assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p); for (const k in s) if (typeof s[k] === 'number') assert.ok(Number.isFinite(s[k]), p + ' ' + k); }
+  const a = G.computeStats(G.fresh('eregio'), S).range; S.research.done.akku2 = 1; assert.ok(G.computeStats(G.fresh('eregio'), S).range > a * 1.5); for (const y of [2024, 2040]) assert.equal(G.computeStats(G.rivalDesign({ seg: 'taxi', y, s: 99 }), S).block.length, 0);
+  show('kurzjet 2032', G.fresh('kurzjet')); show('doppel 2032', G.fresh('doppel'));
+}
+console.log('OK Zukunft');
