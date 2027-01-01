@@ -39,10 +39,10 @@ console.log('OK');
 /* ---------- Umrüstbetrieb ---------- */
 {
   const S = G.newGame({ name: 'U', loc: 'mitte', diff: 'normal', seed: 2, path: 'umruester' });
-  for (const [t, T] of Object.entries(D.TYPES)) for (const k of T.kits) {
+  for (const [t, T] of Object.entries(D.TYPES)) for (const k of T.kits) { if (T.mil && k === 'see') assert.ok(G.kitStats(S, 't:' + t, k).s.range > 1000);
     const r = 't:' + t, x = G.kitStats(S, r, k), m = { ref: r, kit: k, d: x.d, s: x.s, built: 0 }, full = G.fullCost(S, m);
     console.log(t, k, { sitze: x.d.seats, fracht: x.s.freeCargo, km: x.s.range | 0, bahn: x.s.runway, steig: +x.s.climb.toFixed(1), tage: Math.round(x.effort / 5), kosten: full, zelle: T.frame, verkauf: G.saleValue(S, m) | 0, auftrag: G.jobValue(S, m) | 0 }, x.s.warns.map(w => w.t));
-    assert.ok(G.kitWorks(S, r, k)); assert.ok(x.s.climb > .6); assert.ok(G.saleValue(S, m) > full + T.frame, `${t} ${k} lohnt sich`);
+    assert.ok(G.kitWorks(S, r, k)); assert.ok(x.s.climb > .6); assert.ok(x.d.mil || G.saleValue(S, m) > full + T.frame, `${t} ${k} lohnt sich`);
   }
   assert.ok(G.startKit(S, 't:m7', 'technik'), 'ohne Unterlagen kein Umbau');
   const old = JSON.parse(JSON.stringify(G.newGame({ name: 'Alt', loc: 'mitte', diff: 'normal', seed: 4 }))); for (const k of ['path', 'docs', 'survey', 'frames', 'used']) delete old[k]; G.migrate(old); for (let i = 0; i < 400; i++) G.tick(old);
@@ -125,3 +125,18 @@ console.log('OK Triebwerke');
   const S2 = G.newGame({ name: 'A', loc: 'mitte', diff: 'normal', seed: 6 }); S2.rivals.length = 3; G.migrate(S2); assert.equal(S2.rivals.length, 4); for (const r of S2.rivals) for (const k of Object.keys(D.SEGMENTS)) for (const y of [1960, 1972]) assert.equal(G.computeStats(G.rivalDesign({ seg: k, y, s: 5 }), null).block.length, 0, k + y);
 }
 console.log('OK Airliner');
+
+/* ---------- Staatsaufträge ---------- */
+{
+  const S = G.newGame({ name: 'St', loc: 'mitte', diff: 'normal', seed: 9 }); S.cash = 5e7; S.day = 14 * 365; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1; for (const b of ['gross', 'mega']) S.halls.push({ b, n: 0, p: 1 }); S.big = [null, null, null]; S.mega = [null, null, null]; S.workers = 120;
+  for (const p of ['mtrainer', 'mtransport', 'jettrainer', 'jaeger']) { const d = G.fresh(p); d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S); console.log(p, { wx: d.wx, mtow: s.mtow, oew: s.oew, vmax: s.vmax | 0, cruise: s.cruise | 0, range: s.range | 0, bahn: s.runway, steig: +s.climb.toFixed(1), margin: s.margin | 0, fracht: s.freeCargo, kosten: s.matTotal + s.labor * 21, arbeit: s.labor, entw: G.devCost(s, d, { models: [1] }) }, s.warns.map(w => w.t), s.block); assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p); for (const k of Object.keys(D.SEGMENTS)) assert.equal(G.valueFor(k, d, s, S), 0);
+    if (p === 'jaeger') { const a = G.computeStats({ ...d, ab: true }, S); console.log('mit Nachbrenner', a.vmax | 0, a.runway, a.climb.toFixed(0)); assert.ok(a.vmax > 1150 && a.vmax > s.vmax && a.runway <= s.runway); } }
+  for (const r of ['t:m7', 't:c9']) for (const k of ['militaer', 'see']) if (G.base(S, r).kits.includes(k) && G.kitWorks(S, r, k)) { const q = G.kitStats(S, r, k); console.log(r, k, q.s.range | 0, q.s.runway, q.s.freeCargo, q.s.matTotal, q.s.margin | 0); }
+  const seen = {}; let won = 0, lost = 0; for (let i = 0; i < 9000; i++) { G.tick(S); S.inbox = []; S.cash = 5e7; S.rep = 70; S.inquiries = []; for (const t of S.tenders) { const T = D.TENDERS[t.kind]; seen[t.kind] = 1; if (!t.in) assert.equal(G.joinTender(S, t.id), null); if (t.phase !== 'offen') continue;
+      let m = G.tenderModels(S, t).find(m => G.fits(t, m.d, m.s).ok); if (!m && T.prof) { const d = G.fresh(T.prof); d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S); m = { id: S.nextId++, name: t.kind, d, s, phase: 'serie', cert: S.day, tests: {}, flaws: [], found: [], built: 0, sold: 0, fix: 0, price: 0 }; if (!G.fits(t, d, s).ok) seen['!' + t.kind] = [G.yearOf(S) | 0, JSON.stringify(G.fits(t, d, s).rows.filter(r => !r.ok))]; else S.models.push(m); }
+      if (!m && T.kit) { const q = G.kitStats(S, 't:m7', T.kit); if (!G.fits(t, q.d, q.s).ok) { console.log('Umbau passt nicht', t.kind, JSON.stringify(G.fits(t, q.d, q.s).rows)); continue; } m = { id: S.nextId++, name: t.kind, kit: T.kit, ref: 't:m7', d: q.d, s: q.s, phase: 'serie', cert: S.day, tests: {}, flaws: [], found: [], built: 0, sold: 0, fix: 0, price: 0 }; S.models.push(m); }
+      if (m && G.fits(t, m.d, m.s).ok) { const c = G.tenderChance(S, t, m); assert.ok(c > 0 && c < 1); assert.ok(G.tenderPrice(S, t, m) > G.fullCost(S, m), t.kind + ' lohnt'); G.submitTender(S, t.id, m.id); } } }
+  console.log(seen, S.staat, S.models.filter(m => m.sold).map(m => m.name + ':' + m.sold).join(' ')); assert.ok(S.staat.won > 3 && S.models.some(m => m.sold > 5));
+  const mt = S.models.find(m => m.d.mil === 'transport' && !m.kit); if (mt) { const v = G.variant(S, mt, 'zivil'); assert.ok(!v.mil && G.valueFor('fracht', v, G.computeStats(v, S), S) + G.valueFor('gfracht', v, G.computeStats(v, S), S) > 0, 'Zivilversion'); }
+}
+console.log('OK Staat');
