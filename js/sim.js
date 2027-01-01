@@ -1,4 +1,5 @@
 // Spielkern ohne Grafik. Läuft auch in Node (siehe test/).
+import { rumpfWerte, fluegelWerte, heckWerte } from './kurve.js';
 import * as D from './data.js';
 import { motorDay, motorMonth, registerEngines } from './motor.js';
 export const yearOf = S => D.START_YEAR + (S ? (S.day + 59) / 365.25 : 0);
@@ -63,13 +64,14 @@ export function computeStats(d, S) {
   const dia0 = d.dia; let lay = null; if (d.nur) { lay = D.cabinLayout(d); d = { ...d, dia: 6 }; }
   const g = 9.81, rho = 1.225, E = D.ENGINES[d.engine], M = D.MATERIALS;
   const el = E.type === 'el', h2 = !!d.h2 && !el, jet = E.type === 'jet', tp = E.type === 'tp' || el, press = !!d.press, n = d.engCount, kw = jet ? 0 : E.kw * n * (!tp && has(S, 'lader') ? 1.1 : 1), T0 = jet ? E.kn * n * 1000 : 0, rc = jet ? (press ? .41 : .9) : tp ? (press ? .7 : 1) : rho;
-  const area = d.span * d.chord * .92, AR = d.span * d.span / area;
-  const dd = !!d.doppel, delta = !!d.delta && jet, wet = Math.PI * d.dia * d.len * .8 * (d.nur ? .78 : dd ? 1.19 : 1), tailA = area * (d.nur ? .07 : delta ? .1 : d.tailType === 'V' ? .25 : .29);
+  const sw0 = d.sweep, fr = rumpfWerte(d), ff = fluegelWerte(d), fh = heckWerte(d); if (ff) d = { ...d, sweep: clamp(Math.atan(Math.tan(d.sweep * Math.PI / 180) + ff.s * d.chord / (d.span / 2)) * 180 / Math.PI, 0, 65) }; // Formwerkstatt
+  const area = d.span * d.chord * .92 * (ff ? ff.A : 1), AR = d.span * d.span / area;
+  const dd = !!d.doppel, delta = !!d.delta && jet, wet = Math.PI * d.dia * d.len * .8 * (d.nur ? .78 : dd ? 1.19 : 1) * (fr ? fr.wet : 1), tailA = (ff ? area / ff.A : area) * (fh ? .68 * fh.stab + .32 * fh.fin : 1) * (d.nur ? .07 : delta ? .1 : d.tailType === 'V' ? .25 : .29);
   const abreast = D.abreast(dia0), cab = lay || D.cabinLayout(d), cc = d.cab, wide = d.dia >= 3;
   const rows = Math.ceil(d.seats / abreast), cabinNeed = Math.max(cab.len, dd && cc ? (cc.o || 0) * cc.py + 7 : 0), upS = D.upperSeats(d);
-  const tankL = h2 ? d.fuel / 1000 / (Math.PI * (d.dia / 2) ** 2 * .78) : 0, cabinHave = d.len * (d.nur ? .62 : wide ? .68 : .53) - (n === 1 ? .5 : 0) - tankL;
+  const tankL = h2 ? d.fuel / 1000 / (Math.PI * (d.dia / 2) ** 2 * .78) : 0, cabinHave = d.len * (d.nur ? .62 : wide ? .68 : .53) * (fr ? fr.cab : 1) - (n === 1 ? .5 : 0) - tankL;
   const fuelKg = d.fuel * (el ? 1 : h2 ? .071 * 1.75 : .72), pax = d.seats * 80, bags = d.seats * 15;
-  const vol = Math.max(0, (d.len * (wide ? .7 : .68) - cabinNeed) * Math.PI * (d.dia / 2) ** 2 * .62) + (wide ? d.len * .6 * d.dia ** 2 * .13 : 0);
+  const vol = Math.max(0, (d.len * (wide ? .7 : .68) - cabinNeed) * Math.PI * (d.dia / 2) ** 2 * .62) * (fr ? Math.min(1.5, fr.vol) : 1) + (wide ? d.len * .6 * d.dia ** 2 * .13 * (fr ? Math.min(1.5, fr.vol) : 1) : 0);
   const cargoMax = Math.max(0, Math.round(vol * 165 - bags));
   const cargo = Math.min(d.cargo, cargoMax);
 
@@ -91,7 +93,7 @@ export function computeStats(d, S) {
   const smooth = (M[d.mats.fluegel].smooth + M[d.mats.rumpf].smooth) / 2 * (has(S, 'laminar') ? .92 : 1);
   const noseF = 1.12 - .16 * d.nose, tailF = 1.07 - .1 * d.tail, fineness = d.len / d.dia;
   const fat = fineness < 5.5 ? 1 + (5.5 - fineness) * .09 : 1;
-  const f = (area * .0088 * (1 - d.sweep * .004) + wet * .0046 * noseF * tailF * fat + tailA * .0086 * (d.tailType === 'V' ? .88 : 1)) * smooth
+  const f = (area * .0088 * (1 - d.sweep * .004) + wet * .0046 * noseF * tailF * fat * (fr ? fr.flow : 1) + tailA * .0086 * (d.tailType === 'V' ? .88 : 1)) * smooth
     + (d.retract ? .012 : .11 + mtow * .000045) + n * (inb ? .035 : jet ? .05 + .06 * E.dia ** 2 : tp ? .04 : .045) + (d.wingPos === 'hoch' ? .03 : 0) + .02;
   const e = .76 * (d.winglets ? 1.09 : 1), W = mtow * g;
   const speedAt = (P, rho) => { let v = 60; for (let i = 0; i < 24; i++) { const ind = 2 * W * W / (rho * d.span * d.span * Math.PI * e * v); v = lerp(v, Math.cbrt(Math.max(1, P * 780 - ind) / (.5 * rho * f)), .5); } return v; };
@@ -113,7 +115,7 @@ export function computeStats(d, S) {
   const climb = (jet ? T0 * (ab ? 1.15 : .8) * 1.5 * vs - (.5 * rho * f * (1.5 * vs) ** 3 + 2 * W * W / (rho * d.span ** 2 * Math.PI * e * 1.5 * vs)) : kw * 720 - (.5 * rho * f * (1.35 * vs) ** 3 + 2 * W * W / (rho * d.span ** 2 * Math.PI * e * 1.35 * vs))) / W;
 
   // Schwerpunkt: Anteil der Flügeltiefe, 5–32 % Reserve ist gut
-  const L = d.len, xw = d.wx * L + (delta ? .72 : .22) * d.chord + Math.tan(d.sweep * Math.PI / 180) * d.span * .2;
+  const L = d.len, xw = d.wx * L + (delta ? .72 : .22) * d.chord + (ff ? ff.X * d.chord : 0) + Math.tan((ff ? sw0 : d.sweep) * Math.PI / 180) * d.span * .2;
   const xe = inb ? .66 * L : n === 1 ? .07 * L : jet && d.engPos !== 'fluegel' ? .76 * L : d.wx * L - .25;
   const xs = [[m.rumpf, (dd ? .52 : wide ? .47 : .44) * L], [m.fluegel + m.gear, xw + .16 * d.chord], [m.leitwerk, .93 * L], [eng, xe], [cabin + pax + m.sys, (inb ? .46 : dd ? .55 : wide ? .5 : .4) * L], [bags + cargo, (wide ? .52 : .58) * L], [fuelKg, xw + .1 * d.chord]];
   const cg = xs.reduce((a, [q, x]) => a + q * x, 0) / xs.reduce((a, [q]) => a + q, 0);
@@ -160,7 +162,7 @@ export function computeStats(d, S) {
   if (!jet && n === 3) block.push('Drei Triebwerke gehen nur mit Jets');
   if (!jet && n > 1 && d.span / 2 < d.dia / 2 + E.prop * (n / 2) + .8 + (n === 4 ? .5 : 0)) block.push('Flügel zu kurz für die Propeller');
   return { jet, tp, area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
-    matTotal, labor, life, noise, hour: cost100, seatKm: cost100 / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
+    matTotal, labor, life, noise, flow: fr ? 1 / fr.flow : 1, eigen: fr ? clamp(fr.eigen * clamp(1.6 - fr.flow * .8, 0, 1) + (ff || fh ? .15 : 0), 0, 1) : 0, hour: cost100, seatKm: cost100 / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
 }
 export const fx = (v, n = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
 
@@ -195,7 +197,7 @@ export function cabinUnits(d, seg) {
 export const isGreen = d => !!d.h2 || D.ENGINES[d.engine]?.type === 'el';
 // Ab 2015 zahlen Kunden mehr für saubere Antriebe, ab 2028 weniger für Kerosin
 export const greenFactor = (d, S) => { const y = yearOf(S); return isGreen(d) ? 1 + clamp((y - 2013) * .018, 0, .42) : 1 - clamp((y - 2028) * .012, 0, .3); };
-export const valueFor = (seg, d, s, S) => baseValue(seg, d, s, S) * greenFactor(d, S);
+export const valueFor = (seg, d, s, S) => baseValue(seg, d, s, S) * greenFactor(d, S) * (1 + .05 * (s.eigen || 0));
 function baseValue(seg, d, s, S) {
   if (d.heli) {
     if (!D.SEGMENTS[seg].heli || d.cockpit < 1) return 0; const q = .84 * D.DIFF[S.diff].value * (S.market?.[seg] || 1), lf = .8 + .2 * clamp(s.life, .4, 1.3), hv = clamp(.72 + s.hover / 7500, .72, 1.25);
@@ -357,7 +359,7 @@ function finishTest(S, m) {
     r.text = { erstflug: m.kit || m.d.base ? `${m.name} fliegt sauber. Der Umbau hält, was die Pläne versprechen.` : `${m.name} fliegt! Die Belegschaft jubelt am Zaun.`, stall: 'Die Nase senkt sich sanft, das Flugzeug fängt sich von selbst.', abbruch: `Vollbremsung geschafft. Bestätigte Landebahnlänge: ${fx(m.s.runway)} m.`, nacht: 'Sauber gelandet, die Instrumente sind gut ablesbar.', regen: `Alles dicht. Auf nasser Bahn braucht ${m.name} ${fx(m.s.runway * 1.15)} m.`, schnee: `Kein Eis am Vergaser. Auf Schnee braucht ${m.name} ${fx(m.s.runway * 1.4)} m.`, biege: 'Die Flügel biegen sich meterweit nach oben und halten. Erst weit über der Grenze knackt es.', kaelte: 'Minus 38 Grad, und beim ersten Versuch läuft alles an.', evak: `Alle ${m.d.seats + 3} Leute sind in ${Math.min(88, 58 + Math.round(m.d.seats * .12))} Sekunden draußen.` }[id];
   }
   S.inbox.push(r); log(S, `${m.name}: ${testName(m, id)} ${r.result === 'ok' ? 'bestanden' : 'mit Mangel'}.`, r.result === 'ok' ? 'good' : 'bad');
-  if (id === 'erstflug' && r.result === 'ok') { S.rep = clamp(S.rep + 2, 0, 100); if (m.kit) mile(S, 'kit', `Dein erster Umbau ist in der Luft: ${m.name}.`); else mile(S, 'erstflug', `Dein erstes eigenes Flugzeug ist in der Luft: ${m.name}.`); if (S.guide < 4) S.guide = 4; if (m.s.jet) mile(S, 'jet', `${m.name} ist dein erstes Strahlflugzeug. Das Jetzeitalter hat begonnen.`); }
+  if (id === 'erstflug' && r.result === 'ok') { S.rep = clamp(S.rep + 2 + Math.round(2 * (m.s.eigen || 0)), 0, 100); if (m.kit) mile(S, 'kit', `Dein erster Umbau ist in der Luft: ${m.name}.`); else mile(S, 'erstflug', `Dein erstes eigenes Flugzeug ist in der Luft: ${m.name}.`); if (S.guide < 4) S.guide = 4; if (m.s.jet) mile(S, 'jet', `${m.name} ist dein erstes Strahlflugzeug. Das Jetzeitalter hat begonnen.`); }
   if (testsOf(m).every(k => m.tests[k] === 'ok')) { m.phase = 'cert'; m.p = 0; m.at = 'home'; log(S, `${m.name}: Alle Tests bestanden. Die Behörde prüft.`); }
 }
 function bonus(S, x) { if (S.research.active) S.research.active.p += x; else S.research.bank = (S.research.bank || 0) + x; }
