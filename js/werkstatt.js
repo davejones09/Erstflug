@@ -89,7 +89,7 @@ export class Werkstatt {
   runter(e) {
     this.svg.setPointerCapture(e.pointerId); this.svg.focus({ preventScroll: true }); const o = this.ort(e); this.zeigen.set(e.pointerId, o); if (this.zeigen.size === 2) { if (this.zug?.start) this.hochZug(); this.zug = null; const [a, b] = [...this.zeigen.values()]; this.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; return; } if (this.zeigen.size > 2) return;
     const t = this.treffer(...o, e.pointerType === 'mouse' ? 13 : 24); if (!t) { this.zug = { pan: o, c: [this.cx, this.cy], tap: 1 }; return; }
-    if (t.neu) { const l = this.linien().find(l => l.id === t.id); if (l.P.length >= 24) return this.on.toast('Mehr als 24 Punkte je Linie gehen nicht.'); t.i = teilen(l.P, t.x); }
+    if (t.neu) { const l = this.linien().find(l => l.id === t.id); if (l.P.length >= 24) return this.on.toast('Mehr als 24 Punkte je Linie gehen nicht.'); t.i = teilen(l.P, t.x); this.on.ton?.('punkt'); }
     this.wahl = t; if (t.id !== 'cw' && this.tab !== 'schnitt') { const l = this.linien().find(l => l.id === t.id), p = l.P[t.i], g = t.g || 0, z = this.auf(l.zu(p[0] + (g ? p[g] : 0), p[1] + (g ? p[g + 1] : 0))); this.zug = { t, start: 1, v: [z[0] - o[0], (z[1] - o[1])] }; if (t.sp === -1) this.zug.v = [0, 0], this.zug.sp = -1; } else this.zug = { t, start: 1, von: o, cw: this.d.form.cw.slice() };
     this.malen(); this.leiste();
   }
@@ -111,7 +111,7 @@ export class Werkstatt {
     const P = l.P, p = P[i]; let dx = x - p[0], dy = clamp(y, l.y[0] - 1, l.y[1] + 1) - p[1]; if (j === 2) dx = clamp(dx, P[i - 1][0] - p[0], 0); else dx = clamp(dx, 0, P[i + 1][0] - p[0]); p[j] = r4(dx); p[j + 1] = r4(dy); const k = 6 - j, m = this.griffe(l, i).some(g => g[1] === k); if (p[6] || !m) return;
     const o = l.zu(0, 0), len = (a, b) => { const q = l.zu(a, b); return Math.hypot(q[0] - o[0], q[1] - o[1]); }, h = len(p[k], p[k + 1]), f = h / (len(dx, dy) || 1); p[k] = r4(-dx * f); p[k + 1] = r4(-dy * f);
   }
-  hochZug() { const z = this.zug; this.zug = null; if (z?.start) { if (z.t.g) z.t.g = 0; this.fertig(); if (this.tab === 'seitenl') { const l = this.linien()[0], y = this.auf(l.zu(1, 0))[1]; if (y < 8 || y > this.rect()[1] * .5) { this.ganz(); this.malen(); } } } }
+  hochZug() { const z = this.zug; this.zug = null; if (z?.start) { if (z.t.g) z.t.g = 0; this.fertig(); if (z.bewegt) this.on.ton?.('los'); if (this.tab === 'seitenl') { const l = this.linien()[0], y = this.auf(l.zu(1, 0))[1]; if (y < 8 || y > this.rect()[1] * .5) { this.ganz(); this.malen(); } } } }
   hoch(e) { if (!this.zeigen.delete(e.pointerId)) return; if (this.pinch) { if (!this.zeigen.size) this.pinch = null; return; } if (this.zug?.pan) { if (this.zug.tap && this.wahl) { this.wahl = null; this.malen(); this.leiste(); } this.zug = null; return; } this.hochZug(); }
   get zieht() { return !!this.zug?.start; }
   stups(k) { const w = this.wahl, l = this.linien().find(l => l.id === w.id); if (!l) return; const p = l.P[w.i], [u, v] = l.zu(p[0], p[1]), s = 2 / this.k; this.punktZu(l, w.i, ...l.von(u + (k === 'ArrowRight' ? s : k === 'ArrowLeft' ? -s : 0), v + (k === 'ArrowUp' ? s : k === 'ArrowDown' ? -s : 0))); this.fertig(); }

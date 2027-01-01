@@ -1,6 +1,7 @@
 // Oberfläche und Spielablauf.
 import { Walk } from './walk.js';
 import { NASEN, nasenArt } from './nase.js';
+import { Ton } from './ton.js';
 import * as D from './data.js';
 import * as G from './sim.js';
 import { Werkstatt } from './werkstatt.js';
@@ -15,7 +16,7 @@ const dstr = d => G.dateOf(d).toLocaleDateString('de-DE', { day: 'numeric', mont
 const KEY = 'erstflug.v1', OPT = 'erstflug.opt';
 const COLORS = [['#1f4e79', '#e2582a'], ['#a4281f', '#e9c46a'], ['#2f6b4a', '#f0d58c'], ['#23282c', '#d9a62e'], ['#0f7b83', '#f2efe2'], ['#6b3f78', '#f0b04f']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch { /* egal */ } } };
-const opt = Object.assign({ low: false, sound: true }, JSON.parse(store.get(OPT) || '{}'));
+const opt = Object.assign({ low: false, sound: true, fx: .8, mus: .45 }, JSON.parse(store.get(OPT) || '{}'));
 
 let S = null, tab = 'werk', speed = 0, back = 1, skip = 0, acc = 0, draft = null, sub = 'rumpf', modalQ = [], modalOpen = false, lastHtml = '', down = false, bids = {}, draftStats = null, um = null, rv = null, mapF = 0, ed = null, ev = null;
 const world = new World($('#c'), opt.low);
@@ -23,12 +24,13 @@ const map = new WorldMap($('#map')); map.onPick = () => tab === 'karte' && rende
 const liv = () => ({ color: S.color, color2: S.color2, name: S.name });
 
 /* ---------- Ton ---------- */
-let au = null; world.snd = (on, f) => {
-  if (!opt.sound) on = false;
-  if (on && !au) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = new A(), g = c.createGain(), lp = c.createBiquadFilter(), o = c.createOscillator(), o2 = c.createOscillator(); lp.type = 'lowpass'; lp.frequency.value = 420; o.type = 'sawtooth'; o2.type = 'square'; g.gain.value = 0; o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(c.destination); const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), ch = nb.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; const ns = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain(); ns.buffer = nb; ns.loop = true; bp.type = 'bandpass'; bp.Q.value = .5; ng.gain.value = 0; ns.connect(bp); bp.connect(ng); ng.connect(c.destination); ns.start(); o.start(); o2.start(); au = { c, g, o, o2, lp, ng, bp }; }
-  if (!au) return; const t = au.c.currentTime; if (!on) { au.g.gain.setTargetAtTime(0, t, .2); au.ng.gain.setTargetAtTime(0, t, .2); return; } au.c.resume();
-  if (f) { const dist = world.cam.position.distanceTo(f.g.position), hz = 34 + f.thr * 42; au.o.frequency.setTargetAtTime(hz, t, .15); au.o2.frequency.setTargetAtTime(hz * 1.51, t, .15); au.lp.frequency.setTargetAtTime(260 + 9000 / Math.max(12, dist), t, .1); const jet = f.g.userData.jet, v = Math.min(.11, 2.2 / Math.max(14, dist)) * (.35 + f.thr); au.g.gain.setTargetAtTime(jet ? 0 : v, t, .1); au.ng.gain.setTargetAtTime(jet ? v * 2.4 : 0, t, .1); au.bp.frequency.setTargetAtTime(380 + f.thr * 900, t, .2); }
-};
+const ton = new Ton(opt); world.snd = (on, f) => opt.sound && ton.flug(on, f, world, D.ENGINES);
+for (const t of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(t, () => ton.geste(), { capture: true, passive: true });
+const UIK = { tab: 'blatt', sub: 'blatt', new: 'blatt', copy: 'blatt', vary: 'blatt', form: 'blatt', um: 'blatt', rival: 'blatt', motoren: 'blatt', bid: '', start: '', estart: '', mute: '' };
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = (b.dataset.a || '').split(':')[0]; const n = UIK[k] ?? 'klick'; if (n) ton.ui(n); }, true);
+function umgebung() {
+  const f = world.flight, w = walk.on, y = S ? G.yearOf(S) : 1950; ton.umgebung({ ort: !S ? 'start' : f ? f.bench ? 'stand' : f.ground ? 'boden' : 'flug' : world.mode === 'design' ? 'design' : tab === 'karte' ? 'karte' : 'werk', wetter: world.w, kalt: f?.test === 'kaelte', tempo: speed || skip, leute: S?.workers, bau: S && ([...S.line, ...(S.big || []), ...(S.mega || [])].some(Boolean) || S.models.some(m => m.phase === 'proto')), abstand: world.cam.position.length(), wind: world.windOn, schritt: w ? walk.bob / 2.4 : 0, ep: y >= 2000 ? 'digital' : y >= 1965 ? 'schalttafel' : 'papier' });
+}
 
 /* ---------- Speichern ---------- */
 function save() { if (S && !S.over) { S.draft = draft; store.set(KEY, JSON.stringify(S)); } }
@@ -48,7 +50,7 @@ function loop() {
   }
   if (now - (loop.r || 0) > 400) { loop.r = now; if (S && !world.flight) { top(); render(); guide(); } }
   if (now - (loop.s || 0) > 15000) { loop.s = now; save(); }
-  const onMap = S && tab === 'karte' && !world.flight && !$('#panel').hidden; $('#map').hidden = !onMap; const narrow = innerWidth <= 820; if (fw.offen) { world.setInset(0, $('#fw').offsetHeight - $('#top').offsetHeight); world.frame(speed); return; } world.setInset(S && !$('#panel').hidden && !narrow ? $('#panel').offsetWidth : 0, S && !$('#panel').hidden && narrow ? $('#panel').offsetHeight - 60 : 0);
+  umgebung(); const onMap = S && tab === 'karte' && !world.flight && !$('#panel').hidden; $('#map').hidden = !onMap; const narrow = innerWidth <= 820; if (fw.offen) { world.setInset(0, $('#fw').offsetHeight - $('#top').offsetHeight); world.frame(speed); return; } world.setInset(S && !$('#panel').hidden && !narrow ? $('#panel').offsetWidth : 0, S && !$('#panel').hidden && narrow ? $('#panel').offsetHeight - 60 : 0);
   if (world.flight) filmHud(); if (onMap) { map.layout(narrow ? 0 : $('#panel').offsetWidth + 84, $('#top').offsetHeight, narrow ? $('#panel').offsetHeight : 0); map.draw(S, mapF, dt, modalOpen ? 0 : skip ? 3 : speed); } else world.frame(speed);
 }
 /* ---------- Formwerkstatt ---------- */
@@ -57,7 +59,7 @@ const fw = new Werkstatt($('#fw'), {
   info() { if (!draft) return ''; const s = G.computeStats(draft, S), a = fw.vor ||= G.computeStats({ ...draft, form: null, flf: null, lwf: null }, S), q = (t, v, b, u, gut) => `<span>${t} <b class="${Math.abs(v - b) < Math.max(1, Math.abs(b) * .004) ? '' : (v > b) === gut ? 'ja' : 'no'}">${n0(v)} ${u}</b></span>`, f = rumpfWerte(draft)?.flow || 1, L = f < .97 ? 'sehr gut' : f < 1.06 ? 'gut' : f < 1.2 ? 'mäßig' : 'schlecht'; const sp = s.margin < 5 || s.margin > 34 ? '<button data-f="balance">Schwerpunkt ausgleichen</button>' : ''; return sp + `<span>Strömung <b class="${f < 1.06 ? 'ja' : 'no'}">${L}</b></span>` + q('Reichweite', s.range, a.range, 'km', true) + q('Reisetempo', s.cruise, a.cruise, 'km/h', true) + q('Landebahn', s.runway, a.runway, 'm', false) + (s.block[0] ? `<span class="no">${s.block[0]}</span>` : s.warns.find(w => w.bad) ? `<span class="no">${s.warns.find(w => w.bad).t}</span>` : ''); },
   balance() { draft.wx = G.autoBalance(draft, S); },
   cam(t) { if (!world.dp) return; let y = world.dp.userData.ground; const g = world.dp.userData, q = Math.max(g.len, t === 'seite' || t === 'oben' || t === 'schnitt' ? 0 : g.span) * (innerWidth < 820 ? 2.1 : 1), K = { seite: [.55, .16, .95], oben: [.42, .9, .5], schnitt: [.95, .16, .45], fluegel: [.3, .95, .6], vorn: [1.1, .12, .15], seitenl: [-.75, .28, .75], hoehenl: [-.8, .6, .5] }[t]; const hk = t === 'seitenl' || t === 'hoehenl', z = hk ? -g.len * .5 : 0, e = hk ? g.len * .62 : q * (t === 'fluegel' ? 1.75 : t === 'vorn' ? 1.35 : t === 'oben' ? 1.5 : 1.12); y += hk ? g.len * .06 : 0; world.fly = null; world.dims.visible = false; world.ctl.target.set(z, y, 0); world.cam.position.set(z + K[0] * e, y + K[1] * e, K[2] * e); world.ctl.update(); },
-  close() { world.dims.visible = true; ['#nav', '#panel'].forEach(q => $(q).hidden = false); fw.vor = null; $('#fw').hidden = true; world.view(); render(true); refreshDraft(); world.goto('design', true); save(); }, toast: t => toast(t),
+  close() { world.dims.visible = true; ['#nav', '#panel'].forEach(q => $(q).hidden = false); fw.vor = null; $('#fw').hidden = true; world.view(); render(true); refreshDraft(); world.goto('design', true); save(); }, toast: t => toast(t), ton: n => ton.ui(n),
 });
 const formKnopf = (t, x) => { const d = draft, e = t === 'seite' ? rumpfForm(d) : fluegelForm(d) || heckForm(d), alt = t === 'seite' ? d.form && !e : d.flf && !fluegelForm(d); if (d.heli || d.nur) return ''; if (d.base) return '<p class="sm">Eine Variante behält die Form ihres Vorbilds.</p>'; return `<div class="f fo"><button class="b p" data-a="form:${t}">Formwerkstatt öffnen</button><span class="sm">${e ? 'Du nutzt eine eigene Form.' : alt ? 'Deine eigene Form passt zu einer anderen Bauart. Stellst du zurück, ist sie wieder da.' : x}</span>${e ? `<button class="b s" data-a="formweg:${t}">Grundform wiederherstellen</button>` : ''}</div>`; };
 /* ---------- Rundgang ---------- */
@@ -77,11 +79,11 @@ function endWalk() { if (!walk.on) return; walk.stop(); $('#walk').hidden = true
 function drain() { let stop = false; for (const e of S.inbox) { if (e.stop) { modalQ.push(e); stop = true; } else toast(e.t, e.kind); } S.inbox = []; if (stop) nextModal(); return stop; }
 
 /* ---------- Dialoge ---------- */
-function toast(t, k = '') { const d = document.createElement('div'); d.className = k; d.textContent = t; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 5200); }
+function toast(t, k = '') { ton.ui(t.startsWith('Verkauft') ? 'kasse' : t.startsWith('Projekt gestartet') || t.startsWith('Umbausatz in') ? 'stempel' : t.startsWith('Neue Anfrage') ? 'telefon' : k === 'good' ? 'gut' : k === 'bad' ? 'schlecht' : 'hinweis'); const d = document.createElement('div'); d.className = k; d.textContent = t; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 5200); }
 function dialog(html, wide) { modalOpen = true; const m = $('#modal'); m.innerHTML = `<div class="dlg ${wide ? 'w' : ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; (m.querySelector('.b.p') || m.querySelector('button'))?.focus({ preventScroll: true }); }
 function closeModal(silent) { modalOpen = false; $('#modal').hidden = true; if (!silent) nextModal(); }
 function nextModal() {
-  if (modalOpen || world.flight) return; const e = modalQ.shift(); if (!e) return; endWalk();
+  if (modalOpen || world.flight) return; const e = modalQ.shift(); if (!e) return; endWalk(); if (!['flight', 'bench', 'schau'].includes(e.type)) ton.ui(e.type === 'rollout' ? 'tor' : e.type === 'mile' ? 'meilen' : e.type === 'broke' || e.kind === 'bad' ? 'schlecht' : 'gut');
   if (e.type === 'flight') return flight(e);
   if (e.type === 'broke') return broke();
   if (e.type === 'bench') return benchFilm(e);
@@ -113,13 +115,13 @@ function broke() {
 }
 
 /* ---------- Kopfzeile, Navigation ---------- */
-const I = { pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>', skip: '<svg viewBox="0 0 24 20"><path d="M2 3l8 7-8 7zM11 3l8 7-8 7zM20 3h2.5v14H20z"/></svg>',
+const I = { ton: '<svg viewBox="0 0 24 20"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="M14.5 6.5a5 5 0 010 7M17.5 4a9 9 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', stumm: '<svg viewBox="0 0 24 20"><path d="M2 7h4l5-4v14l-5-4H2z"/><path d="M15 7l6 6M21 7l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>', skip: '<svg viewBox="0 0 24 20"><path d="M2 3l8 7-8 7zM11 3l8 7-8 7zM20 3h2.5v14H20z"/></svg>',
   werk: '<path d="M3 20V9l6 4V9l6 4V5h6v15z"/>', entwurf: '<path d="M4 20l3-9 9-8 4 4-8 9zM7 11l5 5"/>', projekte: '<path d="M2 13l20-7-5 7 1 5-5-3-5 4-1-5z"/>', markt: '<path d="M4 8h16l-1.5 12h-13zM8 8a4 4 0 018 0"/>', umbau: '<path d="M14.5 6.5a4 4 0 00-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 005-5.3l-2.6 2.6-2.5-.5-.5-2.5z"/>', forschung: '<path d="M9 3h6M10 3v6L4.5 19a1.3 1.3 0 001 2h13a1.3 1.3 0 001-2L14 9V3M7.5 15h9"/>', firma: '<path d="M4 21V4h10v17M14 9h6v12M7 8h4M7 12h4M7 16h4M2 21h20"/>' };
 const SUBTAB = { karte: 'markt', staat: 'markt', rival: 'markt', bau: 'werk', motoren: 'werk' };
 const TABS = { werk: 'Werk', entwurf: 'Entwurf', umbau: 'Umbau', projekte: 'Projekte', markt: 'Markt', forschung: 'Forschung', firma: 'Firma' };
 function top() {
   if (!S || down) return; document.body.dataset.era = G.yearOf(S) >= 2000 ? 'digital' : G.yearOf(S) >= 1965 ? 'schalttafel' : 'papier'; const w = G.weather(S), h = `<div class="num co">${esc(S.name)}</div><div class="k"><small>Kasse</small><b class="${S.cash < 0 ? 'neg' : ''}">${kr(S.cash)}</b></div><div class="k"><small>${D.WEATHER[w]}</small><b>${dstr(S.day)}</b></div><div class="k"><small>Ruf</small><b>${Math.round(S.rep)}</b></div>
-  <div class="time"><button data-a="speed:0" aria-pressed="${!speed && !skip}" aria-label="Pause">${I.pause}</button>${[1, 3, 10].map(v => `<button data-a="speed:${v}" aria-pressed="${speed === v && !skip}">${v}×</button>`).join('')}<button data-a="skip" aria-pressed="${!!skip}" aria-label="Bis zum nächsten Ereignis vorspulen" title="Bis zum nächsten Ereignis">${I.skip}</button></div>`;
+  <div class="time"><button class="mu" data-a="mute" aria-pressed="${!opt.sound}" aria-label="${opt.sound ? 'Ton ausschalten' : 'Ton einschalten'}">${opt.sound ? I.ton : I.stumm}</button><button data-a="speed:0" aria-pressed="${!speed && !skip}" aria-label="Pause">${I.pause}</button>${[1, 3, 10].map(v => `<button data-a="speed:${v}" aria-pressed="${speed === v && !skip}">${v}×</button>`).join('')}<button data-a="skip" aria-pressed="${!!skip}" aria-label="Bis zum nächsten Ereignis vorspulen" title="Bis zum nächsten Ereignis">${I.skip}</button></div>`;
   if (top.h !== h) { top.h = h; $('#top').innerHTML = h; }
   const badge = { markt: S.inquiries.length + S.tenders.filter(t => !t.in).length, projekte: S.models.filter(m => m.phase === 'test' && !m.job && !m.fix).length };
   const nv = Object.entries(TABS).map(([k, t]) => `<button data-a="tab:${k}" aria-current="${(SUBTAB[tab] || tab) === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${t}${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join(''); if (top.n !== nv) { top.n = nv; $('#nav').innerHTML = nv; }
@@ -285,7 +287,7 @@ const P = {
     <h3>Team</h3>${staff('engineers', 'Ingenieure', S.engineers, G.wageEng(S), 'Konstruktion und Forschung.')}${staff('workers', 'Arbeiter', S.workers, G.wageWork(S), 'Prototypen und Serie.')}
     <div class="f"><div class="l">Testpilot</div>${D.PILOTS.map((p, i) => `<button class="card" data-a="pilot:${i}" aria-pressed="${S.pilot === i}"><b>${p.name}</b><span class="sm">${p.text}. ${kr(p.wage * D.LOCATIONS[S.loc].wage)} im Monat</span></button>`).join('')}</div>
     <h3>Kredit</h3><p>${S.loan ? `Du schuldest der Bank ${kr(S.loan)} zu 0,8 % im Monat.` : 'Du hast keine Schulden.'} Der Rahmen liegt bei ${kr(G.loanMax(S))}.</p><div class="row"><button class="b s" data-a="loan:25000" ${S.loan >= G.loanMax(S) ? 'disabled' : ''}>25.000 Kr leihen</button><button class="b s" data-a="loan:-25000" ${S.loan ? '' : 'disabled'}>25.000 Kr tilgen</button></div>
-    <h3>Spiel</h3><div class="f"><div class="l">Grafik</div>${seg('gfx', [[0, 'Schön'], [1, 'Schnell']], opt.low ? 1 : 0)}</div><div class="f"><div class="l">Motorengeräusch</div>${seg('snd', [[1, 'An'], [0, 'Aus']], opt.sound ? 1 : 0)}</div><div class="row"><button class="b s" data-a="export">Spielstand als Datei</button><button class="b s" data-a="import">Datei laden</button><button class="b s" data-a="newgame">Neues Spiel</button></div><p class="sm">Gespeichert wird automatisch in diesem Browser. Mit der Datei nimmst du dein Spiel auf ein anderes Gerät mit.</p>`;
+    <h3>Spiel</h3><div class="f"><div class="l">Grafik</div>${seg('gfx', [[0, 'Schön'], [1, 'Schnell']], opt.low ? 1 : 0)}</div><div class="f"><div class="l">Ton</div>${seg('snd', [[1, 'An'], [0, 'Aus']], opt.sound ? 1 : 0)}</div>${opt.sound ? [['fx', 'Geräusche'], ['mus', 'Musik']].map(([k, t]) => `<div class="f"><label class="l" for="t-${k}">${t}<output id="to-${k}">${pc(opt[k])}</output></label><input type="range" id="t-${k}" data-ton="${k}" min="0" max="1" step=".05" value="${opt[k]}"></div>`).join('') : ''}<div class="row"><button class="b s" data-a="export">Spielstand als Datei</button><button class="b s" data-a="import">Datei laden</button><button class="b s" data-a="newgame">Neues Spiel</button></div><p class="sm">Gespeichert wird automatisch in diesem Browser. Mit der Datei nimmst du dein Spiel auf ein anderes Gerät mit.</p>`;
   },
 };
 const mat = g => `<div class="f"><div class="l">Material ${D.MAT_GROUPS[g]}</div><div class="opts">${Object.entries(D.MATERIALS).map(([k, m]) => { const no = m.needs && !G.has(S, m.needs); return `<button data-a="mat:${g}:${k}" aria-pressed="${draft.mats[g] === k}" ${no ? 'disabled' : ''}>${m.name}${no ? '<small>Forschung</small>' : ''}</button>`; }).join('')}</div><span class="sm">${D.MATERIALS[draft.mats[g]].text}</span></div>`;
@@ -370,7 +372,7 @@ const A = {
   research: k => { const e = G.startResearch(S, k); if (e) toast(e, 'bad'); render(true); }, share: v => { S.devShare = +v; render(true); },
   hire: (k, v) => { const n = S[k] + +v, min = k === 'engineers' ? 2 : 4; if (n < min) return toast('Weniger geht nicht.', 'bad'); if (+v > 0 && n > G.staffMax(S, k)) return toast(k === 'engineers' ? 'Kein Platz mehr. Ein Konstruktionsbüro schafft Raum für 50.' : 'Kein Platz mehr. Bau eine weitere Montagelinie.', 'bad'); if (+v > 0) { if (S.cash < 600) return toast('Dafür fehlt Geld.', 'bad'); G.pay(S, 600); } S[k] = n; render(true); },
   pilot: i => { S.pilot = +i; render(true); }, loan: v => { G.borrow(S, +v); render(true); },
-  gfx: v => { opt.low = v === '1'; store.set(OPT, JSON.stringify(opt)); world.quality(opt.low); render(true); }, snd: v => { opt.sound = v === '1'; store.set(OPT, JSON.stringify(opt)); render(true); },
+  gfx: v => { opt.low = v === '1'; store.set(OPT, JSON.stringify(opt)); world.quality(opt.low); render(true); }, snd: v => { opt.sound = v === '1'; store.set(OPT, JSON.stringify(opt)); ton.geste(); ton.regeln(); if (!opt.sound) { ton.motorAus(); ton.ff = null; } top(); render(true); }, mute: () => A.snd(opt.sound ? '0' : '1'),
   export: () => { S.draft = draft; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'erstflug-spielstand.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
   import: () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const s = JSON.parse(await i.files[0].text()); if (s.v !== 1 || !Array.isArray(s.models) || !D.LOCATIONS[s.loc]) throw 0; boot(s); toast('Spielstand geladen.', 'good'); } catch { toast('Das ist kein Spielstand von Erstflug.', 'bad'); } }; i.click(); },
   newgame: () => dialog('<h2>Neues Spiel?</h2><p>Dein jetziger Spielstand wird dabei überschrieben. Sichere ihn vorher als Datei, wenn du ihn behalten willst.</p><div class="acts"><button class="b p" data-a="close">Zurück</button><button class="b" data-a="reallynew">Neu anfangen</button></div>'),
@@ -388,10 +390,10 @@ const A = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [k, ...a] = b.dataset.a.split(':'); A[k]?.(...a); });
 addEventListener('pointerdown', () => down = true, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => down = false, 60), true);
-document.addEventListener('input', e => { const t = e.target; if (t.dataset.r) { draft[t.dataset.r] = +t.value; if (draft.door > 2 && draft.dia < 1.5) draft.door = 2; refreshDraft(); } else if (t.dataset.q) { const q = S.inquiries.find(x => x.id === +t.dataset.q); if (!q) return; bids[q.id] = +t.value; $('#qo-' + q.id).textContent = kr(+t.value); $('#qm-' + q.id).textContent = margin(+t.value, qCost(q), q.qty); } else if (t.dataset.e) { ed[t.dataset.e] = +t.value; refreshEngine(); } else if (t.dataset.ep) { const x = M.engine(S, +t.dataset.ep); x.price = +t.value; $('#epo').textContent = kr(x.price); $('#epm').textContent = epText(x); } else if (t.id === 'en') ed.name = t.value; else if (t.id === 'dn') draft.name = t.value; else if (t.id === 'cn') form.name = t.value; });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.ton) { opt[t.dataset.ton] = +t.value; $('#to-' + t.dataset.ton).textContent = pc(+t.value); store.set(OPT, JSON.stringify(opt)); ton.regeln(); } else if (t.dataset.r) { draft[t.dataset.r] = +t.value; if (draft.door > 2 && draft.dia < 1.5) draft.door = 2; refreshDraft(); } else if (t.dataset.q) { const q = S.inquiries.find(x => x.id === +t.dataset.q); if (!q) return; bids[q.id] = +t.value; $('#qo-' + q.id).textContent = kr(+t.value); $('#qm-' + q.id).textContent = margin(+t.value, qCost(q), q.qty); } else if (t.dataset.e) { ed[t.dataset.e] = +t.value; refreshEngine(); } else if (t.dataset.ep) { const x = M.engine(S, +t.dataset.ep); x.price = +t.value; $('#epo').textContent = kr(x.price); $('#epm').textContent = epText(x); } else if (t.id === 'en') ed.name = t.value; else if (t.id === 'dn') draft.name = t.value; else if (t.id === 'cn') form.name = t.value; });
 document.addEventListener('change', e => { if (e.target.type === 'range') e.target.blur(); });
 addEventListener('keydown', e => { if (!S || fw.offen || modalOpen || world.flight || /INPUT/.test(e.target.tagName) && e.target.type === 'text') return; if (e.code === 'Space') { e.preventDefault(); document.activeElement?.blur(); setSpeed(speed ? 0 : back); } else if (e.key === '1') setSpeed(1); else if (e.key === '2') setSpeed(3); else if (e.key === '3') setSpeed(10); });
-addEventListener('visibilitychange', () => { if (document.hidden) { save(); world.snd(false); } }); addEventListener('pagehide', save);
+addEventListener('visibilitychange', () => { if (document.hidden) save(); ton.ruhe(document.hidden); }); addEventListener('pagehide', save);
 
 /* ---------- Start ---------- */
 const form = { path: 'hersteller', name: '', loc: 'mitte', diff: 'normal', col: 0 };
@@ -406,5 +408,5 @@ function start() {
   <div class="f"><div class="l">Hausfarben</div><div class="sw">${COLORS.map((c, i) => `<button data-a="col:${i}" aria-pressed="${form.col === i}" aria-label="Farbe ${i + 1}" style="background:linear-gradient(${c[0]} 66%,${c[1]} 66%)"></button>`).join('')}</div></div>
   <div class="acts"><button class="b ${s ? '' : 'p'}" data-a="go">Firma gründen</button>${s ? '' : '<button class="b" data-a="import">Spielstand laden</button>'}</div></div>`, true); $('#modal').scrollTop = y;
 }
-window.__ef = { fw, get draft() { return draft; }, get S() { return S; }, world, G, A, drain: () => drain() }; // für Tests
+window.__ef = { fw, ton, get draft() { return draft; }, get S() { return S; }, world, G, A, drain: () => drain() }; // für Tests
 document.fonts.load('700 40px "Barlow Condensed"').finally(() => { start(); loop.t = performance.now(); loop(); });
