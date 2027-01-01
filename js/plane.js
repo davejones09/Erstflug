@@ -1,6 +1,7 @@
 // Baut aus einem Entwurf das 3D-Flugzeug. Nase zeigt nach +x, oben ist +y.
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
+import { buildHeli } from './heli.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
@@ -213,7 +214,10 @@ function bladeGeo(pr) {
 function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new THREE.TorusGeometry(r * .68, r * .32, 12, 24), tyre()), h = mesh(new THREE.CylinderGeometry(r * .46, r * .46, r * w, 16), steel()); t.scale.z = .85; h.rotation.x = Math.PI / 2; g.add(t, h); g.position.set(x, y, z); return g; }
 
 /* ---------- Flugzeug ---------- */
+// Bausteine für heli.js
+export const H = { get SN() { return SN; }, get SM() { return SM; }, curve, fuselage, loft, rod, mesh, wheel, surface, std };
 export function buildPlane(d, liv = {}) {
+  if (d.heli) return buildHeli(d, liv);
   liv = { color: '#1f4e79', color2: '#e2582a', ...liv }; if (d.mil) { const b = (PAINTS[d.paint] || PAINTS.grau).base; liv = { ...liv, base: b, name: '', color: b, color2: d.paint === 'silber' ? liv.color2 : b }; }
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';

@@ -348,3 +348,33 @@ BUILDINGS.zweig = { name: 'Zweigwerk im Ausland', cost: 6500000, days: 300, upke
 // Flugschau alle zwei Jahre
 export const SHOW_YEARS = 2;
 TESTS.schau = { name: 'Luftfahrtschau', cond: 'klar', days: 1, hidden: 1, text: '' };
+
+/* ---------- Hubschrauber ---------- */
+RESEARCH.rotor = { branch: 'Antrieb und Technik', name: 'Drehflügler', effort: 700, cost: 42000, from: 1951, text: 'Schaltet Hubschrauber frei: eigener Baukasten mit Rotor, Blättern und Heckausleger.' };
+RESEARCH.grossrotor = { branch: 'Antrieb und Technik', name: 'Großrotoren', effort: 3600, cost: 300000, needs: ['rotor', 'turboprop'], from: 1958, text: 'Rotoren bis 26 m, Tandemrotor, Koaxialrotor und Rümpfe bis 17 m.' };
+export const ROTORS = {
+  heck: { name: 'Heckrotor', text: 'Ein Hauptrotor, hinten gleicht ein kleiner Rotor das Drehmoment aus. Einfach und günstig.' },
+  tandem: { name: 'Tandem', needs: 'grossrotor', text: 'Zwei große Rotoren hintereinander. Hebt viel und hat einen langen Laderaum.' },
+  koax: { name: 'Koaxial', needs: 'grossrotor', text: 'Zwei Rotoren übereinander, kein Heckrotor. Kurz, wendig und stark im Schweben.' },
+};
+const HM = { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' };
+Object.assign(PROFILES, {
+  hleicht: { heli: 1, name: 'Leichter Hubschrauber', req: ['rotor'], text: 'Vier Plätze, Kolbenmotor, landet auf jeder Wiese. Für Rettungsdienste und Polizei.', goal: { seats: 4, range: 350, hover: 1500, price: 95000 },
+    d: { heli: 'heck', seats: 4, len: 9.4, dia: 1.5, nose: .5, tail: .5, span: 11.2, chord: .3, blades: 2, sweep: 0, wingPos: 'hoch', wx: .32, tailType: 'std', engCount: 1, engine: 'r9', fuel: 260, cargo: 40, cockpit: 1, comfort: 0, door: 0, skids: true, mats: HM } },
+  hmittel: { heli: 1, name: 'Turbinenhubschrauber', req: ['rotor', 'turboprop'], text: 'Zwei Turbinen und Platz für zwölf. Fliegt zu Bohrinseln, auf Berge und bei Nacht.', goal: { seats: 12, range: 600, hover: 2500, price: 560000 },
+    d: { heli: 'heck', seats: 12, len: 13.4, dia: 2.2, nose: .6, tail: .5, span: 14.8, chord: .45, blades: 4, sweep: 0, wingPos: 'hoch', wx: .32, tailType: 'std', engCount: 2, engine: 't7', fuel: 1150, cargo: 200, cockpit: 1, comfort: 1, door: 0, skids: false, mats: HM } },
+  hlast: { heli: 1, name: 'Lastenhubschrauber', req: ['grossrotor'], text: 'Tandemrotor und großer Laderaum. Trägt Masten, Maschinen und ganze Häuserteile.', goal: { seats: 0, range: 400, hover: 1500, price: 1400000 },
+    d: { heli: 'tandem', seats: 0, len: 15.6, dia: 2.5, nose: .4, tail: .5, span: 18.2, chord: .6, blades: 3, sweep: 0, wingPos: 'hoch', wx: .4, tailType: 'std', engCount: 2, engine: 't20', fuel: 2200, cargo: 5500, cockpit: 1, comfort: 0, door: 3, skids: false, mats: HM } },
+});
+Object.assign(SEGMENTS, {
+  rettung: { name: 'Rettungsdienst', plural: 'Rettungsdienste', perYear: 7, runway: [60, 400], qty: [1, 3], from: 1952, heli: 1 },
+  offshore: { name: 'Inselversorger', plural: 'Inselversorger', perYear: 4, runway: [60, 400], qty: [1, 4], from: 1958, heli: 1 },
+  kran: { name: 'Bauunternehmen', plural: 'Bauunternehmen', perYear: 2.6, runway: [60, 400], qty: [1, 2], from: 1960, heli: 1 },
+});
+Object.assign(NAMES, { rettung: ['Bergrettung Nordmark', 'Luftrettung Valdez', 'Polizei Karavan', 'Rotes Kreuz Ostmark', 'Küstenwache Halvik'], offshore: ['Inselflug Goldküste', 'Nordplattform', 'Weststrand Offshore', 'Meridian Inseldienst'], kran: ['Brandner Hochbau', 'Seilbahn Ostmark', 'Karavan Energie', 'Hansen Montage'] });
+for (const r of RIVALS) Object.assign(r.pow, { rettung: { kestrel: .45, volanta: .5, borealis: .3 }[r.id] ?? .15, offshore: { kestrel: .4, volanta: .48, borealis: .35 }[r.id] ?? .2, kran: { borealis: .52 }[r.id] ?? .3 });
+TESTS.auto = { name: 'Autorotation', cond: 'trocken', days: 2, extra: 1, heli: 1, text: 'Triebwerk aus: Der Rotor muss allein sicher zu Boden bringen' };
+Object.assign(FLAWS, { schwingung: { name: 'Zelle schüttelt im Takt des Rotors', test: 'erstflug', fix: 70 }, getriebe: { name: 'Getriebe wird zu heiß', test: 'auto', fix: 110, severe: 1 }, heckrotor: { name: 'Heckrotor verliert bei Seitenwind die Wirkung', test: 'auto', fix: 90 } });
+NEEDS.hover = ['Schwebeflug mindestens bis', 'm', 1];
+TENDERS.seenot = { name: 'Rettungshubschrauber der Küstenwache', prof: 'hmittel', heli: 1, from: 1957, qty: [4, 12], days: 800, need: { range: .85, hover: .8, seats: .8 }, text: 'Die Küstenwache will Schiffbrüchige direkt aus dem Wasser holen.' };
+LIMITS.blades = [2, 7, 1, ''];
