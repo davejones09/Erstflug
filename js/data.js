@@ -219,3 +219,32 @@ export const CITIES = [
   ['Santa Coral', 400, 540, 800, .8], ['Nordwacht', 520, 70, 760, .4], ['Hochried', 600, 350, 540, .1], ['Silbersee', 660, 160, 720, .5], ['Weststrand', 190, 210, 1600, 1.5], ['Neu Hallig', 150, 300, 1000, 1], ['Kestrel Bay', 230, 130, 1250, 1],
   ['Steppenau', 760, 210, 900, .9], ['Karavan', 800, 330, 1100, 1.2], ['Goldküste', 870, 430, 1700, 1.4], ['Perlenstadt', 900, 250, 2000, 1.3], ['Dschungelpass', 790, 470, 460, .1], ['Feuerinsel', 660, 560, 600, .5], ['Eiskap', 720, 70, 560, .2], ['Teufelsgrat', 455, 330, 500, .1],
 ];
+
+/* ---------- Triebwerkssparte ---------- */
+export const ETYPES = {
+  kolben: { name: 'Kolbenmotor', text: 'Für kleine Propellerflugzeuge. Günstig und gutmütig.' },
+  tp: { name: 'Turboprop', needs: 'turboprop', text: 'Gasturbine treibt einen Propeller an. Sparsam bis etwa 550 km/h.' },
+  jet: { name: 'Turbojet', needs: 'strahl', text: 'Die ganze Luft geht durch den Kern. Einfach, aber laut und durstig.' },
+  fan: { name: 'Turbofan', needs: 'mantel', text: 'Ein Fan schiebt Luft am Kern vorbei: leiser und viel sparsamer.' },
+};
+// [min, max, Schritt, Einheit]
+export const ELIMITS = {
+  zyl: [4, 14, 1, ''], hub: [.6, 3.4, .1, 'l'], lade: [1, 1.8, .05, 'bar'],
+  luft: [4, 120, 1, 'kg/s'], druck: [4, 40, .5, ': 1'], temp: [900, 1700, 10, 'K'], neben: [.3, 9, .1, ': 1'],
+};
+export const EMATS = {
+  stahl: { name: 'Stahl', mass: 1, cost: 1, heat: 1080, text: 'Bewährt und günstig, verträgt bis 1.080 K.' },
+  titan: { name: 'Titan', mass: .86, cost: 1.22, needs: 'titan', text: 'Leichter Verdichter, teurer.' },
+  legierung: { name: 'Hochtemperatur-Legierung', mass: 1, cost: 1.28, heat: 1310, needs: 'legierung', text: 'Die Turbine verträgt über 1.300 K, jedes Jahr etwas mehr.' },
+};
+export const CHAMBERS = {
+  rohr: { name: 'Einzelkammern', mass: 1.06, eff: 1, text: 'Mehrere Rohre rund um die Welle. Robust und leicht zu reparieren.' },
+  ring: { name: 'Ringbrennkammer', mass: .95, eff: 1.035, from: 1960, risk: .05, text: 'Ein durchgehender Ring: leichter und sparsamer, aber schwerer zu beherrschen.' },
+};
+export const BENCH = {
+  lauf: { name: 'Probelauf', days: 6, stress: .55, text: 'Anlassen, Leerlauf, erste Messwerte' },
+  last: { name: 'Volllast', days: 10, stress: 1, text: 'Zehn Minuten am Anschlag' },
+  dauer: { name: 'Dauerlauf', days: 25, stress: 1.25, text: '150 Stunden ohne Pause' },
+};
+Object.assign(BUILDINGS, { motoren: { name: 'Triebwerkswerk', cost: 340000, days: 110, upkeep: 3600, text: 'Eigene Triebwerke entwickeln, auf dem Prüfstand testen und verkaufen.' } });
+RESEARCH.legierung = { branch: 'Materialien', name: 'Hochtemperatur-Legierung', effort: 3200, cost: 260000, needs: 'turboprop', from: 1958, text: 'Heißere Turbinen für deine eigenen Triebwerke: mehr Leistung, weniger Verbrauch.' };
