@@ -115,3 +115,13 @@ console.log('OK Jets');
   const s2 = JSON.parse(JSON.stringify(S)); G.migrate(s2); assert.ok(D.ENGINES['x' + x.id].own);
 }
 console.log('OK Triebwerke');
+
+/* ---------- Airliner ---------- */
+{
+  const S = G.newGame({ name: 'A', loc: 'mitte', diff: 'normal', seed: 6 }); S.cash = 5e8; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1; S.day = 20 * 365; S.engineers = 150;
+  const show = (n, d) => { d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30; console.log(n, JSON.stringify({ sitze: d.seats, t: Math.round(s.mtow / 100) / 10, leer: Math.round(s.oew / 100) / 10, km: s.range | 0, kmh: s.cruise | 0, bahn: s.runway, steig: +s.climb.toFixed(1), fracht: s.freeCargo, max: s.cargoMax, sk: +s.seatKm.toFixed(2), arbeit: s.labor, kosten: c | 0, entw: G.devCost(s, d, S), jahre: +(G.devEffort(s, d, S) / G.teamPower(S, s) / 365).toFixed(1), wert: Object.fromEntries(Object.keys(D.SEGMENTS).map(k => [k, +(G.valueFor(k, d, s, S) / c).toFixed(2)]).filter(x => x[1] > 0)) }), s.block, s.warns.map(w => w.t)); return s; };
+  for (const p of ['kurzjet', 'langjet', 'grossraum']) { const d = G.fresh(p), s = show(p, d); assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p);
+    const m = { id: 77, d, s, price: 2e6, built: 30, phase: 'serie', name: p }; S.models = [m]; for (const v of Object.keys(G.VARIANTS)) { const q = G.variant(S, m, v), x = show('  ' + v, q); assert.equal(x.block.length, 0, p + v); assert.ok(G.devCost(x, q, S) < G.devCost(s, d, S) * .7); } }
+  const S2 = G.newGame({ name: 'A', loc: 'mitte', diff: 'normal', seed: 6 }); S2.rivals.length = 3; G.migrate(S2); assert.equal(S2.rivals.length, 4); for (const r of S2.rivals) for (const k of Object.keys(D.SEGMENTS)) for (const y of [1960, 1972]) assert.equal(G.computeStats(G.rivalDesign({ seg: k, y, s: 5 }), null).block.length, 0, k + y);
+}
+console.log('OK Airliner');
