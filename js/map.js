@@ -1,0 +1,32 @@
+// Live-Karte: deine ausgelieferten Flugzeuge unterwegs. Alles fiktiv, gezeichnet auf einer 2D-Fläche.
+import { CITIES, LOCATIONS, SITES } from './data.js';
+import { runwayAt, cityDist, model } from './sim.js';
+
+const LAND = [
+  [[398, 20], [470, 30], [560, 42], [640, 50], [735, 48], [760, 90], [715, 120], [720, 170], [810, 175], [905, 205], [950, 270], [925, 340], [915, 450], [850, 480], [800, 505], [765, 455], [745, 385], [690, 370], [655, 400], [635, 470], [600, 515], [545, 500], [500, 520], [455, 515], [430, 465], [445, 400], [415, 360], [428, 310], [372, 262], [368, 215], [415, 190], [395, 140], [372, 90]],
+  [[128, 250], [150, 190], [185, 130], [235, 102], [268, 130], [250, 180], [225, 225], [205, 280], [175, 330], [135, 335]],
+  [[280, 305], [318, 300], [330, 335], [305, 362], [278, 348]], [[246, 288], [272, 284], [280, 306], [256, 318]], [[375, 525], [420, 518], [430, 550], [395, 565], [368, 550]], [[640, 548], [676, 542], [690, 568], [655, 582]], [[975, 90], [1010, 110], [1000, 160], [965, 150]], [[40, 430], [95, 410], [120, 460], [80, 500], [35, 480]],
+];
+export class WorldMap {
+  constructor(cv) { this.cv = cv; this.pl = []; this.T = 0; this.pick = null; this.onPick = null; cv.addEventListener('pointerdown', e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = -1, d = 30; CITIES.forEach((c, i) => { const [a, q] = this.to(c[1], c[2]), r = Math.hypot(a - x, q - y); if (r < d) { d = r; best = i; } }); this.pick = best < 0 ? null : best; this.onPick?.(); }); }
+  to(x, y) { return [this.ox + x * this.k, this.oy + y * this.k]; }
+  layout(r, top, bottom) { const w = innerWidth, h = innerHeight, q = Math.min(devicePixelRatio || 1, 2); if (this.cv.width !== Math.round(w * q) || this.cv.height !== Math.round(h * q)) { this.cv.width = Math.round(w * q); this.cv.height = Math.round(h * q); } this.q = q; const aw = w - r, ah = h - top - bottom; this.k = Math.min(aw / 1040, ah / 610); this.ox = (aw - 1040 * this.k) / 2; this.oy = top + (ah - 610 * this.k) / 2; }
+  ok(S, m, i) { return runwayAt(S, i) >= m.s.runway; }
+  route(S, p) { const m = model(S, p.m); if (!m) return null; const o = []; CITIES.forEach((_, i) => { if (i !== p.at && this.ok(S, m, i) && cityDist(p.at, i) <= m.s.range * .85) o.push(i); }); return o.length ? o[Math.floor(Math.random() * o.length)] : null; }
+  draw(S, filter, dt, speed) {
+    const c = this.cv.getContext('2d'), k = this.k; c.setTransform(this.q, 0, 0, this.q, 0, 0); c.fillStyle = '#c9dbe0'; c.fillRect(0, 0, innerWidth, innerHeight); c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(23,50,77,.1)'; c.lineWidth = 1; c.beginPath(); for (let i = -6; i < 26; i++) { const [x] = this.to(i * 80, 0), [, y] = this.to(0, i * 80); c.moveTo(x, 0); c.lineTo(x, innerHeight); c.moveTo(0, y); c.lineTo(innerWidth, y); } c.stroke();
+    for (const [w, s] of [[16, 'rgba(255,255,255,.35)'], [8, 'rgba(255,255,255,.5)'], [0, '']]) for (const L of LAND) { c.beginPath(); L.forEach((p, i) => { const q = L[(i + 1) % L.length], [mx, my] = this.to((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), [x, y] = this.to(...p); if (!i) { const l = L[L.length - 1]; c.moveTo(...this.to((p[0] + l[0]) / 2, (p[1] + l[1]) / 2)); } c.quadraticCurveTo(x, y, mx, my); }); c.closePath(); if (w) { c.strokeStyle = s; c.lineWidth = w * Math.max(.6, k); c.stroke(); } else { c.fillStyle = '#ece9d8'; c.fill(); c.strokeStyle = '#8c9c92'; c.lineWidth = 1.2; c.stroke(); } }
+    const fm = filter && model(S, filter), home = LOCATIONS[S.loc].name, test = new Set(S.models.filter(m => m.at && m.at !== 'home').map(m => SITES[m.at].name)), small = k < .62;
+    // Flugzeuge bewegen
+    const list = S.fleetList.slice(-90); this.pl.length = Math.min(this.pl.length, list.length);
+    list.forEach((f, i) => { const p = this.pl[i]; if (!p || p.src !== f) this.pl[i] = { src: f, m: f.m, at: f.h, to: null, t: 0, wait: Math.random() * 6 }; });
+    const st = Math.min(speed, 3) * dt; this.air = 0;
+    for (const p of this.pl) { if (p.to == null) { p.wait -= st; if (p.wait <= 0) { p.to = this.route(S, p); p.t = 0; if (p.to == null) p.wait = 8; } } else { const m = model(S, p.m); p.t += st * m.s.cruise / 60 / (cityDist(p.at, p.to) / 5) * 2.4; if (p.t >= 1) { p.at = p.to; p.to = null; p.wait = 2 + Math.random() * 5; } } if (p.to != null) this.air++; }
+    const pos = (p, t) => { const a = CITIES[p.at], b = CITIES[p.to], dx = b[1] - a[1], dy = b[2] - a[2], h = Math.hypot(dx, dy) * .09 * Math.sin(t * Math.PI); const l = Math.hypot(dx, dy) || 1; return this.to(a[1] + dx * t + dy / l * h, a[2] + dy * t - dx / l * h); };
+    c.lineWidth = 1.3; c.setLineDash([5, 5]); for (const p of this.pl) if (p.to != null && (!filter || p.m === filter)) { c.strokeStyle = S.color + '66'; c.beginPath(); for (let i = 0; i <= 14; i++) { const q = pos(p, i / 14); i ? c.lineTo(...q) : c.moveTo(...q); } c.stroke(); } c.setLineDash([]);
+    CITIES.forEach((t, i) => { const [x, y] = this.to(t[1], t[2]), rw = runwayAt(S, i), no = fm && !this.ok(S, fm, i), r = (rw > 2400 ? 7 : rw > 1200 ? 5.5 : 4) * (small ? .8 : 1), me = t[0] === home; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = no ? '#ece9d8' : me ? '#c9461b' : '#17324d'; c.fill(); c.lineWidth = 2; c.strokeStyle = no ? '#b3321c' : '#fff'; c.stroke(); if (i === this.pick || test.has(t[0])) { c.beginPath(); c.arc(x, y, r + 5, 0, 7); c.strokeStyle = '#c9461b'; c.lineWidth = 2.5; c.stroke(); }
+      if (!small || me || i === this.pick || rw > 1500) { c.font = `600 ${small ? 12 : 14}px Barlow, sans-serif`; c.textAlign = 'center'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(236,233,216,.9)'; c.strokeText(t[0], x, y + r + 14); c.fillStyle = no ? '#8a5147' : '#17324d'; c.fillText(t[0], x, y + r + 14); } });
+    for (const p of this.pl) if (p.to != null && (!filter || p.m === filter)) { const [x, y] = pos(p, p.t), [x2, y2] = pos(p, Math.min(1, p.t + .02)), m = model(S, p.m), z = (m.d.dia >= 1.5 ? 10 : 7.5) * (small ? .8 : 1); c.save(); c.translate(x, y); c.rotate(Math.atan2(y2 - y, x2 - x)); c.fillStyle = S.color; c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); for (const [a, b] of [[1, 0], [.8, .12], [.25, .13], [.1, 1], [-.15, 1], [-.1, .13], [-.72, .1], [-.85, .42], [-1, .42], [-.95, 0], [-1, -.42], [-.85, -.42], [-.72, -.1], [-.1, -.13], [-.15, -1], [.1, -1], [.25, -.13], [.8, -.12]]) c.lineTo(a * z, b * z); c.closePath(); c.stroke(); c.fill(); c.restore(); }
+  }
+}

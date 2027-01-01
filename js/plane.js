@@ -54,7 +54,8 @@ export function form(d) {
   }
   if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
     const n = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64];
-  } else { const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; }
+    const ex = F.cabEnd + .4; F.holds = d.door === 1 ? [[Math.min(L * .62, ex - 1.1), .8, -R * .85, -R * .25]] : d.door === 2 ? [[Math.min(L * .62, ex - 1.9), 1.6, -R * .6, R * .65]] : d.door === 4 ? [[F.ws2 + .25, 1.05, -R * .93, -R * .36], [Math.min(L * .62, F.cabEnd - .9), 1.05, -R * .93, -R * .36]] : []; const rs = L * lerp(.56, .64, d.tail); F.ramp = d.door === 3 ? [rs, rs + Math.min(L * .2, 3.2)] : null;
+  } else { F.holds = []; const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; }
   F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
   // Punkt auf dem Querschnitt, a = Winkel von oben
   F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / c.n, cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
@@ -79,7 +80,7 @@ function paint(d, liv, primed, F) {
   const lk = look[d.mats.rumpf], baseC = liv.base || lk.base, mono = !!liv.base, col = liv.color, col2 = liv.color2, { R, L, small } = F, X = x => x / L * W;
   const orm = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
   g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
-  const win = ['rund', 'oval', 'panorama'].includes(d.win) ? d.win : 'rect';
+  const win = ['rund', 'oval', 'panorama', 'modern', 'dimm'].includes(d.win) ? d.win : 'rect';
   for (const z of [1, -1]) {
     const ctx = [g, q]; ctx.forEach(k => { k.save(); if (z < 0) { k.translate(0, H); k.scale(1, -1); } });
     const Y = (x, y) => F.v(x, y) * H;
@@ -88,7 +89,7 @@ function paint(d, liv, primed, F) {
     const fill = (pts, c, r, m) => { path(g, pts); g.fillStyle = c; g.fill(); if (r != null) { path(q, pts); q.fillStyle = orm(r, m || 0); q.fill(); } };
     const line = (pts, w = 2, c = 'rgba(22,30,36,.5)') => { path(g, pts); g.strokeStyle = c; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); };
     const round = (x, y, w, h, r) => { const o = []; for (const [cx, cy, a0] of [[x + w - r, y + h - r, 0], [x + r, y + h - r, 1], [x + r, y + r, 2], [x + w - r, y + r, 3]]) for (let i = 0; i <= 4; i++) { const a = (a0 + i / 4) * Math.PI / 2; o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return o; };
-    const glass = pts => { fill(pts, '#16242e', .06, .35); line(pts, 3, 'rgba(15,22,28,.75)'); };
+    const tint = win === 'dimm' ? '#1d4a63' : '#16242e', glass = pts => { fill(pts, tint, .06, .35); line(pts, 3, 'rgba(15,22,28,.75)'); };
     const seam = x => { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H / 2); g.stroke(); };
     if (!primed && !mono) {
       if (small) {
@@ -109,7 +110,7 @@ function paint(d, liv, primed, F) {
     if (small) {
       const w = F.waist, T = R * 1.14, r0 = F.roof, r1 = F.roofEnd, hi = T * .84, rows = Math.max(1, Math.ceil(d.seats / 2));
       glass([[F.fw + .1, 9], [r0 - .02, 9], [r0 + .03, w + .05], [F.fw + .3, w + .03], [F.fw + .1, R * .46]]); // Frontscheibe
-      if (d.shield !== 'rund') { for (const k of [g]) { k.fillStyle = primed ? PRIMER : baseC; k.fillRect(X(F.fw + .1), 0, X(r0 - F.fw - .1), 7); } }
+      if (!d.shield || d.shield === 'geteilt') { for (const k of [g]) { k.fillStyle = primed ? PRIMER : baseC; k.fillRect(X(F.fw + .1), 0, X(r0 - F.fw - .1), 7); } }
       const span = r1 - r0 - .06, pw = span / rows; if (win === 'panorama') glass([[r0 + .1, w + .03], [r1 + .1, w + .03], [r1 - .02, hi + .03], [r0 + .11, hi + .03]]); else if (win !== 'rect') for (let i = 0; i < rows; i++) { const h = (hi - w) * (win === 'rund' ? .98 : 1), ww = win === 'rund' ? h : Math.min(pw - .12, h * 1.55); glass(round(r0 + .1 + i * pw + (pw - .1 - ww) / 2, w + .05, ww, h - .04, h / 2 - .021)); } else for (let i = 0; i < rows; i++) { const a = r0 + .1 + i * pw, b = a + pw - .1, last = i === rows - 1; glass([[a, w + .05], [b + (last ? .12 : 0), w + .05], [b - (last ? .05 : 0), hi], [a + .02, hi]]); }
       if (d.wingPos !== 'hoch' || rows > 1) { const a = r1 + .16, b = Math.min(F.rear - .15, a + .62); win === 'rund' || win === 'oval' ? glass(round(a, w + .05, .24, .2, .099)) : glass([[a, w + .07], [b, w + .05], [a + .1, hi * .86]]); }
       line([[r0 + .05, hi + .05], [r0 + .05 + Math.min(.95, pw), hi + .05], [r0 + .05 + Math.min(.95, pw), -R * .62], [r0 + .16, -R * .62], [r0 - .03, w]], 2.5); // Tür
@@ -117,15 +118,18 @@ function paint(d, liv, primed, F) {
       if (d.door > 0) line(round(r1 + .25, -R * .45, d.door > 1 ? 1.05 : .6, R * .75, .05), 2.5);
       if (d.engCount === 1) for (let i = 0; i < 4; i++) line([[F.fw * .62 + i * .07, -R * .3], [F.fw * .58 + i * .07, -R * .52]], 3, 'rgba(15,20,24,.6)'); // Kühlschlitze
     } else {
-      const one = d.shield === 'rund', a = F.ws0, b = F.ws1, yb = R * .3, tp = x => F.at(x).t;
+      if (d.shield === 'maske' && !primed) fill([[F.ws0 * .9, 9], [F.ws1 + R * .1, 9], [F.ws1 + R * .78, R * .8], [F.ws1 + R * .6, R * .28], [F.ws0 + .05, R * .18]], '#14181b', .25, .1);
+      const one = d.shield === 'rund' || d.shield === 'maske', a = F.ws0, b = F.ws1, yb = R * .3, tp = x => F.at(x).t;
       const pane = (v0, v1, x0, x1) => { for (const [k, rf] of [[g, 0], [q, 1]]) { k.beginPath(); k.moveTo(X(x0), v0[0] * H); k.lineTo(X(x1), v1[0] * H); k.lineTo(X(x1), v1[1] * H); k.lineTo(X(x0), v0[1] * H); k.closePath(); k.fillStyle = rf ? orm(.06, .35) : '#16242e'; k.fill(); } g.strokeStyle = 'rgba(15,22,28,.8)'; g.lineWidth = 3; g.stroke(); };
       void tp; const lo = F.v(a + .1, yb * .9), lo2 = F.v(b, R * .36); if (one) pane([0, lo], [0, lo2], a + .05, b); else { pane([.006, lo * .52], [.007, lo2 * .5], a + .05, b - .03); pane([lo * .58, lo], [lo2 * .56, lo2], a + .07, b + .02); }
       glass([[b + .1, R * .34], [b + .1, R * .68], [b + R * .34, R * .7], [b + R * .46, R * .36]]);
       const x0 = F.ws2 + R * .55, pitch = .8 + d.comfort * .1, rows = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2));
-      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch, [ww, hh, rr] = { rect: [.3, R * .36, .09], rund: [.34, .34, .168], oval: [.27, R * .46, .133], panorama: [Math.min(.56, pitch - .16), R * .5, .11] }[win]; if (x > F.cabEnd) break; if (F.front && x < F.door[1] + .1) continue; glass(round(x + (.3 - ww) / 2, R * .31 - hh / 2, ww, hh, rr)); }
+      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch, [ww, hh, rr] = { rect: [.3, R * .36, .09], rund: [.34, .34, .168], oval: [.27, R * .46, .133], panorama: [Math.min(.56, pitch - .16), R * .5, .11], modern: [.36, R * .56, .12], dimm: [.44, R * .68, .15] }[win]; if (x > F.cabEnd) break; if (F.front && x < F.door[1] + .1) continue; glass(round(x + (.3 - ww) / 2, R * .31 - hh / 2, ww, hh, rr)); }
       if (z < 0) { const [a0, a1, b0, b1] = F.door; line(round(a0, b0, a1 - a0, b1 - b0, .1), 3.5); if (d.pdoor === 'doppel') line([[(a0 + a1) / 2, b0], [(a0 + a1) / 2, b1]], 3); fill(round(d.pdoor === 'doppel' ? (a0 + a1) / 2 + .06 : a1 - .17, -R * .05, .1, .03, .01), '#4a545a'); glass(round((a0 + (d.pdoor === 'doppel' ? (a0 + a1) / 2 : a1)) / 2 - .1, R * .2, .2, .22, win === 'rund' ? .099 : .06)); } else { const e = F.cabEnd - .5; line(round(e, -R * .25, .5, R * .92, .09), 3); }
       const dx = F.cabEnd + .4;
-      if (d.door > 0 && z > 0) line(round(Math.min(L * .62, dx - (d.door > 1 ? 1.9 : 1.1)), d.door > 1 ? -R * .6 : -R * .85, d.door > 1 ? 1.6 : .8, d.door > 1 ? R * 1.25 : R * .6, .07), 3);
+      void dx; if (z > 0) for (const [x, w, y, yh] of F.holds) line(round(x, y, w, yh - y, .07), 3.5);
+      if (F.ramp) line([[F.ramp[0], -9], [F.ramp[1], -9], [F.ramp[1], F.at(F.ramp[1]).b + R * .16], [F.ramp[0], -R * .72]], 3.5);
+      if (d.seats >= 9) line(round(d.wx * L + d.chord * .25, -R * .12, .5, R * .82, .08), 2.5); // Notausstieg über dem Flügel
     }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
@@ -221,15 +225,19 @@ export function buildPlane(d, liv = {}) {
   let door = null;
   const openDoor = on => {
     if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; } if (!on) return;
-    const [x0, x1, y0, y1] = F.door, patch = (a, b, off) => { const p = [], uv = [], ix = [], N = 14; for (let i = 0; i <= 6; i++) for (let j = 0; j <= N; j++) { const x = lerp(a, b, i / 6), y = lerp(y0, y1, j / N), c = F.at(x), v = F.v(x, y), [yy, zz] = F.pt(c, v * Math.PI * 2); p.push(-x, yy, -(zz + off)); uv.push(x / L, 1 - v); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+    let [x0, x1, y0, y1] = F.door, sgn = -1; const patch = (a, b, off) => { const p = [], uv = [], ix = [], N = 14; for (let i = 0; i <= 6; i++) for (let j = 0; j <= N; j++) { const x = lerp(a, b, i / 6), y = lerp(y0, y1, j / N), c = F.at(x), v = F.v(x, y), [yy, zz] = F.pt(c, v * Math.PI * 2); p.push(-x, yy, sgn * (zz + off)); uv.push(x / L, sgn < 0 ? 1 - v : v); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
     const own = o => { const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }); m.userData.own = 1; return m; }, out = painted.clone(); out.side = THREE.DoubleSide; out.userData = { own: 1 };
     door = new THREE.Group(); door.add(mesh(patch(x0 + .02, x1 - .02, .012), own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 })));
-    const leaf = (a, b, hx, ang) => { const g = new THREE.Group(), m = mesh(patch(a, b, .02), out), zh = -(F.at(hx).w + .02); m.position.set(hx, 0, -zh); g.add(m); g.position.set(-hx, 0, zh); g.rotation.y = ang; door.add(g); };
+    const dk = own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 }), leaf = (a, b, hx, ang) => { const g = new THREE.Group(), m = mesh(patch(a, b, .02), out), zh = -(F.at(hx).w + .02); m.position.set(hx, 0, -zh); g.add(m); g.position.set(-hx, 0, zh); g.rotation.y = ang; door.add(g); };
     if (!small && d.pdoor === 'treppe') {
       const c = F.at((x0 + x1) / 2), zh = -F.pt(c, F.v((x0 + x1) / 2, y0) * Math.PI * 2)[1] - .03, g = new THREE.Group(), len = Math.min(Math.hypot(y0 - gyOf() - .12, .75), 2.4), xm = -(x0 + x1) / 2, w = x1 - x0, st = own({ color: 0xc9cfd2, roughness: .5, metalness: .4 }), drop = y0 - gyOf() - .1, run = Math.sqrt(Math.max(.15, len * len - drop * drop)), n = Math.max(3, Math.round(drop / .24));
       for (const k of [-1, 1]) g.add(rod(V(xm + k * w * .47, y0, zh), V(xm + k * w * .47, y0 - drop, zh - run), .035, st), rod(V(xm + k * w * .47, y0 + .75, zh - .02), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st), rod(V(xm + k * w * .47, y0 - drop, zh - run), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st));
       for (let i = 0; i < n; i++) { const q = (i + .5) / n, b = mesh(new THREE.BoxGeometry(w * .92, .035, .24), st); b.position.set(xm, y0 - drop * q, zh - run * q); g.add(b); } door.add(g);
-    } else if (!small && d.pdoor === 'doppel') { const m = (x0 + x1) / 2; leaf(x0, m, x0, -2.1); leaf(m, x1, x1, 2.1); } else leaf(x0, x1, x0, small ? -1.05 : -2);
+    } else if (!small && d.pdoor === 'doppel') { const m = (x0 + x1) / 2; leaf(x0, m, x0, -2.1); leaf(m, x1, x1, 2.1); } else if (!small && d.pdoor === 'plug') { const o = mesh(patch(x0, x1, .2), out); o.position.x = x1 - x0 + .1; door.add(o); } else leaf(x0, x1, x0, small ? -1.05 : -2);
+    sgn = 1; for (const [hx, w, a, b] of F.holds) { y0 = a; y1 = b; door.add(mesh(patch(hx + .02, hx + w - .02, .012), dk)); const c = F.at(hx + w / 2), zh = F.pt(c, F.v(hx + w / 2, b) * Math.PI * 2)[1] + .03, g = new THREE.Group(), m = mesh(patch(hx, hx + w, .02), out); m.position.set(0, -b, -zh); g.add(m); g.position.set(0, b, zh); g.rotation.x = -2.15; door.add(g); }
+    if (F.ramp) { // Heckrampe: dunkle Öffnung und schräge Platte bis zum Boden
+      const [a, b] = F.ramp, p = [], ix = [], N = 10; for (let i = 0; i <= 8; i++) { const x = lerp(a, b, i / 8), c = F.at(x); for (let j = 0; j <= N; j++) { const [y, z] = F.pt(c, Math.PI + (j / N - .5) * 1.7); p.push(-x, y - .015, z * 1.01); } } for (let i = 0; i < 8; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); door.add(mesh(g, dk));
+      const c = F.at(a), drop = c.b - gyOf() - .05, len = Math.max(drop * 1.9, b - a), r = mesh(new THREE.BoxGeometry(len, .09, R * 1.25), own({ color: 0x8d979c, roughness: .6, metalness: .4 })), an = Math.asin(drop / len); r.rotation.z = an; r.position.set(-a - Math.cos(an) * len / 2, c.b - drop / 2, 0); door.add(r); for (let i = 1; i < 9; i++) { const s = mesh(new THREE.BoxGeometry(.05, .03, R * 1.2), dark()); s.position.set(-a - Math.cos(an) * len * i / 9, c.b - drop * i / 9 + .06, 0); s.rotation.z = an; door.add(s); } }
     body.add(door);
   };
   const gyOf = () => gy;

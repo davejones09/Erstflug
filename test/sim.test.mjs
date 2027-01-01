@@ -61,3 +61,13 @@ function umbau(loc, diff, seed, years = 5) {
 }
 for (const [l, d] of [['mitte', 'normal'], ['sued', 'normal'], ['mitte', 'schwer'], ['nord', 'leicht']]) for (const s of [3, 8]) console.log(JSON.stringify(umbau(l, d, s)));
 console.log('OK Umrüster');
+
+/* ---------- Konkurrenz und Ausbau ---------- */
+{
+  const S = G.newGame({ name: 'K', loc: 'mitte', diff: 'normal', seed: 6 }); S.cash = 2e6;
+  for (const k of Object.keys(D.SEGMENTS)) { const s = G.marketShare(S, k); assert.equal(s.me, 0); assert.ok(Math.abs(s.rivals.reduce((a, r) => a + r.share, 0) - 1) < 1e-9); }
+  for (const b of ['montage', 'buero', 'lager', 'kantine', 'pruef', 'montage']) { assert.equal(G.build(S, b), null, b); for (let i = 0; i < 125; i++) G.tick(S); S.cash = 2e6; } assert.equal(S.line.length, 9); assert.ok(G.build(S, 'lager'));
+  for (const r of S.rivals) for (const m of r.models) assert.equal(G.computeStats(G.rivalDesign(m), S).block.length, 0, m.name);
+  for (const [i, c] of D.CARGO.entries()) { const d = { ...G.fresh('linie'), wingPos: 'hoch', door: i }; assert.ok(G.computeStats(d, S).runway > 0, c.name); }
+}
+console.log('OK Ausbau');

@@ -5,7 +5,7 @@ import { buildPlane } from './plane.js';
 import { base } from './sim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), L = THREE.MathUtils.lerp, C = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
-const RZ = -150, LINE = [-26, 0, 26], PROTO = V(-78, 0, 0);
+const RZ = -150, LINE = [-26, 0, 26, -216, -190, -164, 189, 215, 241], PROTO = V(-78, 0, 0);
 const LOOKS = {
   klar: { top: 0x3f7fb8, low: 0xcfe2e6, sun: 0xfff0d2, si: 3.1, hi: 1.05, fog: 2600, cloud: .9 },
   wolkig: { top: 0x7f9cae, low: 0xd3dcdb, sun: 0xf4efe2, si: 2, hi: 1.3, fog: 1900, cloud: .96 },
@@ -18,7 +18,7 @@ export class World {
   constructor(canvas, lowQ) {
     this.low = lowQ; const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.shadowMap.enabled = !lowQ; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.02;
-    this.cam = new THREE.PerspectiveCamera(42, 1, .3, 6000); this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.5, minDistance: 6, maxDistance: 260 });
+    this.cam = new THREE.PerspectiveCamera(42, 1, .3, 6000); this.ctl = new OrbitControls(this.cam, canvas); Object.assign(this.ctl, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.5, minDistance: 6, maxDistance: 420 });
     this.ctl.addEventListener('start', () => { this.fly = null; });
     this.scene = new THREE.Scene(); this.studio = new THREE.Scene(); this.mode = 'werk'; this.clock = new THREE.Clock(); this.inset = { r: 0, b: 0 }; this.pool = new Map(); this.w = null; this.t = 0;
     this.buildField(); this.buildStudio(); this.setWeather('klar'); this.resize(); this.goto('werk', true);
@@ -47,7 +47,7 @@ export class World {
 
     this.buildHall(s); this.buildSide(s);
     // Bäume, Hügel, Wolken
-    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (Math.abs(x) < 190 && z > -170 && z < 190)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
+    const spots = []; while (spots.length < (this.low ? 260 : 620)) { const a = R() * 6.3, q = 160 + Math.pow(R(), .7) * 1100, x = Math.cos(a) * q, z = Math.sin(a) * q; if (Math.abs(z - RZ) < 75 || (Math.abs(x) < 290 && z > -170 && z < 190)) continue; for (let k = 0; k < 3; k++) spots.push([x + R() * 22, z + R() * 22, .7 + R() * .9]); }
     const tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .4, 3, 5), new THREE.MeshStandardMaterial({ color: 0x5d4a35 }), spots.length), crownG = new THREE.IcosahedronGeometry(2.7, 1); this.leaf = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }); const cr = new THREE.InstancedMesh(crownG, this.leaf, spots.length), M = new THREE.Matrix4(), q0 = new THREE.Quaternion(), col = new THREE.Color();
     spots.forEach(([x, z, k], i) => { M.compose(V(x, 1.5 * k, z), q0, V(k, k, k)); tr.setMatrixAt(i, M); q0.setFromEuler(new THREE.Euler(0, i, 0)); M.compose(V(x, 5 * k, z), q0, V(k, k * (1.1 + (i % 3) * .2), k)); cr.setMatrixAt(i, M); cr.setColorAt(i, col.setHSL(.23 + R() * .07, .42, .13 + R() * .08)); }); s.add(tr, cr);
     const hillM = this.hill = new THREE.MeshStandardMaterial({ color: 0x7c8f66, roughness: 1, flatShading: true }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + R() * .2, q = 2100 + R() * 800, h = 130 + R() * 330, g = new THREE.ConeGeometry(420 + R() * 330, h, 9, 3), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const X = Math.round(p.getX(j)), Y = Math.round(p.getY(j)), Z = Math.round(p.getZ(j)), n = Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7 + i) * 43758.5, q1 = n - Math.floor(n); p.setXYZ(j, X + (q1 - .5) * 110, Y + (q1 - .5) * 60, Z + (q1 * 7 % 1 - .5) * 110); } g.computeVertexNormals(); const o = new THREE.Mesh(g, hillM); o.position.set(Math.cos(a) * q, h * .36, Math.sin(a) * q); s.add(o); }
@@ -59,15 +59,17 @@ export class World {
   buildHall(s) {
     const wall = new THREE.MeshStandardMaterial({ color: 0xb06a4a, roughness: .9 }), trim = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: .8 }), iron = new THREE.MeshStandardMaterial({ color: 0x3c5360, roughness: .6, metalness: .4 }), glass = new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: .15, metalness: .1, emissive: 0x9fc0c8, emissiveIntensity: .18 }), floor = new THREE.MeshStandardMaterial({ color: 0xa5a294, roughness: .7 }), roof = new THREE.MeshStandardMaterial({ color: 0x6b7a80, roughness: .7, metalness: .25, side: THREE.DoubleSide });
     this.glass = glass; const B = (w, h, d, m, x, y, z, g = s) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-    const hall = (x0, w, name) => {
+    const hall = (x0, w, g0 = s) => {
+      const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g0.add(o); return o; };
       const d = 32, h = 10; B(w, .12, d, floor, x0, .05, 0); B(w, 3, .6, wall, x0, 1.5, -d / 2); B(w, 4.6, .3, glass, x0, 5.3, -d / 2); B(w, 2.5, .6, wall, x0, h - 1.2, -d / 2);
       for (let i = 0; i <= w / 4; i++) B(.22, 4.6, .5, iron, x0 - w / 2 + i * 4, 5.3, -d / 2); for (const q of [-1, 1]) { B(.6, h, d * .55, wall, x0 + q * w / 2, h / 2, -d * .225); B(.9, h, .9, trim, x0 + q * w / 2, h / 2, d * .06); B(.5, h, .5, iron, x0 + q * w / 2, h / 2, d / 2); }
       // Bogendach: hinten gedeckt, vorn offen als Schnittmodell
       const arc = z => { const a = []; for (let i = 0; i <= 14; i++) { const t = i / 14; a.push(V(0, h + Math.sin(t * Math.PI) * 4.2, L(-d / 2, d / 2, t))); } return a; };
-      const pts = arc(), n = Math.ceil(w / 8); for (let i = 0; i <= n; i++) { const x = x0 - w / 2 + i * w / n, t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, .16, 5), iron); t.position.x = x; t.castShadow = true; s.add(t); B(.16, .16, d, iron, x, h, 0); for (let k = 2; k < 13; k += 2) B(.09, pts[k].y - h, .09, iron, x, (pts[k].y + h) / 2, pts[k].z); }
-      const g = new THREE.BufferGeometry(), p = [], id = []; for (let i = 0; i <= 5; i++) p.push(x0 - w / 2 - .4, pts[i].y + .2, pts[i].z, x0 + w / 2 + .4, pts[i].y + .2, pts[i].z); for (let i = 0; i < 5; i++) id.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const o = new THREE.Mesh(g, roof); o.castShadow = o.receiveShadow = true; s.add(o);
-      B(w, .5, .4, iron, x0, h, d / 2); return name;
+      const pts = arc(), n = Math.ceil(w / 8); for (let i = 0; i <= n; i++) { const x = x0 - w / 2 + i * w / n, t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, .16, 5), iron); t.position.x = x; t.castShadow = true; g0.add(t); B(.16, .16, d, iron, x, h, 0); for (let k = 2; k < 13; k += 2) B(.09, pts[k].y - h, .09, iron, x, (pts[k].y + h) / 2, pts[k].z); }
+      const g = new THREE.BufferGeometry(), p = [], id = []; for (let i = 0; i <= 5; i++) p.push(x0 - w / 2 - .4, pts[i].y + .2, pts[i].z, x0 + w / 2 + .4, pts[i].y + .2, pts[i].z); for (let i = 0; i < 5; i++) id.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); const o = new THREE.Mesh(g, roof); o.castShadow = o.receiveShadow = true; g0.add(o);
+      B(w, .5, .4, iron, x0, h, d / 2);
     };
+    this.mkHall = hall; this.hm = { wall, trim, iron, glass, roof, floor };
     hall(0, 84); hall(-78, 34);
     // Bodenlinien, Werkbänke, Regale, Gerüste, Menschen
     const yel = new THREE.MeshStandardMaterial({ color: 0xe2b23a, roughness: .8 }), wood = new THREE.MeshStandardMaterial({ color: 0xa27b4c, roughness: .9 }), blue = new THREE.MeshStandardMaterial({ color: 0x3b6a8c, roughness: .8 }), skinM = new THREE.MeshStandardMaterial({ color: 0xd6a47e });
@@ -89,6 +91,24 @@ export class World {
     for (let i = 0; i < 30; i++) { B(.12, 1.2, .12, wh, -130 + i * 9, .6, 64); } B(262, .1, .06, wh, 0, 1.1, 64); B(262, .1, .06, wh, 0, .6, 64);
   }
 
+  /* ---------- Neubauten ---------- */
+  building(h) {
+    const g = new THREE.Group(), { wall, trim, iron, glass, roof, floor } = this.hm, yel = new THREE.MeshStandardMaterial({ color: 0xe2b23a, roughness: .7 });
+    const B = (w, hh, d, m, x, y, z, t = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; t.add(o); return o; }, H = new THREE.Group();
+    const block = (w, hh, d, fl, flat) => { B(w, hh, d, wall, 0, hh / 2, 0, H); B(w + .5, .4, d + .5, flat ? trim : roof, 0, hh + .2, 0, H); for (let f = 0; f < fl; f++) for (const z of [1, -1]) for (let i = 0; i < w / 3 - .5; i++) B(1.7, hh / fl * .5, .12, glass, -w / 2 + 2 + i * 3, hh / fl * (f + .55), z * d / 2, H); };
+    let x = 0, z = 0, w = 20;
+    if (h.b === 'montage') { x = h.n ? 215 : -190; w = 84; this.mkHall(0, 84, H); B(96, .1, 34, floor, 0, .02, 32); for (const k of [-13, 13]) B(.25, .02, 27, yel, k, .13, 0, H); for (const k of [-20, 7, 33]) B(1.6, 1.9, 1.3, yel, k, .95, 7, H); }
+    if (h.b === 'buero') { x = 57; z = -6; w = 16; block(16, 12, 12, 3, 1); B(4, 3, .4, trim, 0, 1.5, 6.1, H); B(6, .3, 2, iron, 0, 3.1, 7, H); }
+    if (h.b === 'lager') { x = -113; z = -2; w = 24; block(24, 8, 26, 1); B(7, 5.5, .3, iron, 0, 2.75, 13.1, H); for (let i = 0; i < 5; i++) B(2, 1.5, 1.6, i % 2 ? yel : trim, -9 + i * 3, .75, 17); }
+    if (h.b === 'kantine') { x = 57; z = 30; w = 15; block(15, 4.5, 10, 1, 1); for (let i = 0; i < 4; i++) { B(2, .1, 1, trim, -5 + i * 3.4, .8, 8); B(.15, .8, .15, iron, -5 + i * 3.4, .4, 8); } B(.9, 3, .9, wall, 5, 5.9, -3, H); }
+    if (h.b === 'pruef') { x = -78; z = -44; w = 34; block(34, 10, 20, 1); B(12, 7, .3, iron, 0, 3.5, 10.1, H); B(1.4, 7, 1.4, trim, 13, 13, -4, H); }
+    g.add(H); g.position.set(x, 0, z); const cr = new THREE.Group(); B(.8, 26, .8, yel, w / 2 + 3, 13, -4, cr); B(30, .7, .7, yel, w / 2 - 7, 25, -4, cr); B(3, 1.6, 1.6, iron, w / 2 + 6, 24.4, -4, cr); B(.08, 12, .08, iron, w / 2 - 14, 18.6, -4, cr); for (let i = 0; i < 3; i++) B(w * .9, .12, .12, iron, 0, 3 + i * 3, 9, cr); g.add(cr);
+    this.scene.add(g); return { g, H, cr, x, z, w };
+  }
+  // Kamera auf einen Neubau richten
+  lookAtHall(k) { const o = this.halls?.get(k); if (!o) return; const r = Math.max(54, o.w * .95); this.fly = { t: V(o.x, 3, o.z), p: V(o.x + r * .5, r * .62, o.z + r * 1.05) }; }
+  syncHalls(S) { this.halls ??= new Map(); const live = new Set(); for (const h of S.halls) { const k = h.b + h.n; live.add(k); if (!this.halls.has(k)) this.halls.set(k, this.building(h)); const o = this.halls.get(k); o.H.scale.y = h.p >= 1 ? 1 : .04 + .9 * h.p; o.cr.visible = h.p < 1; } for (const [k, o] of this.halls) if (!live.has(k)) { this.scene.remove(o.g); this.halls.delete(k); } }
+
   /* ---------- Zeichensaal ---------- */
   buildStudio() {
     const s = this.studio; s.background = new THREE.Color(0x1d4468); s.fog = new THREE.Fog(0x1d4468, 50, 130); s.environmentIntensity = .75;
@@ -109,7 +129,7 @@ export class World {
     if (this.windOn) this.setWind(true);
   }
   // Tür zeigen: Kamera schwenkt auf die linke Seite
-  setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55; this.fly = { p: V(x - r * .25, r * .28 + 1, -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
+  setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(!!on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55, c = on === 'cargo'; this.fly = { p: V(x - r * (c ? .55 : .25), r * .28 + 1, c ? r : -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
   setWind(on) {
     this.windOn = on; if (this.wind) { this.studio.remove(this.wind); this.wind.geometry.dispose(); this.wind.material.dispose(); this.wind = null; } if (!on || !this.dp) return;
     const d = this.ds, cy = this.dp.position.y, rows = [], N = 46, x1 = d.len * .4; for (const y of [-.9, -.35, .3, .85, 1.5]) for (let i = -9; i <= 9; i++) rows.push([y * d.dia, i / 9 * d.span * .56]);
@@ -126,6 +146,7 @@ export class World {
 
   /* ---------- Werk füllen ---------- */
   sync(S, liv) {
+    this.syncHalls(S);
     const want = new Map(), put = (k, m, p, x, z, ry, grp) => want.set(k, { m, p, x, z, ry, grp });
     // Umbau: erst altes Flugzeug, dann grundiert, dann neu lackiert
     const conv = (k, m, p, x, z, ry, grp) => p < .3 ? put(k + 'a', { id: m.id, d: base(S, m.ref).d, old: oldLiv(S, m.ref) }, 1, x, z, ry, grp) : p < .78 ? put(k + 'b', m, .82, x, z, ry, grp) : put(k + 'c', m, 1, x, z, ry, grp);
@@ -142,6 +163,7 @@ export class World {
   goto(mode, now) {
     this.mode = mode; let p, t, d = 20;
     if (mode === 'design' && this.ds) { d = Math.max(this.ds.span, this.ds.len) * 1.72; t = V(0, 1.4, 0); p = V(d * .72, d * .42, d * .72); }
+    else if (mode === 'bau') { t = V(-62, 0, -10); p = V(0, 150, 262); }
     else if (mode === 'proto') { t = V(-78, 2, 4); p = V(-52, 15, 44); }
     else { t = V(4, 3, -9); p = V(36, 32, 82); }
     const ar = (innerWidth - this.inset.r) / Math.max(1, innerHeight - this.inset.b - 60); if (ar < 1) p.sub(t).multiplyScalar(Math.min(1.9, mode === 'design' ? .98 / ar : .8 / ar + .2)).add(t); // schmaler Bildausschnitt
