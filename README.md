@@ -1,0 +1,32 @@
+# Erstflug
+
+Gründe in den 1950ern eine Flugzeugwerkstatt: entwerfen, bauen, erstfliegen, zulassen, verkaufen. Ein 3D-Spiel für PC und iPad, direkt im Browser.
+
+## Spielen
+
+Über GitHub Pages oder lokal:
+
+```
+python3 -m http.server 8080
+```
+
+Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht nicht, weil das Spiel aus Modulen besteht.
+
+## Aufbau
+
+| Datei | Inhalt |
+| --- | --- |
+| `js/data.js` | Alle Spieldaten und Zahlen fürs Balancing |
+| `js/sim.js` | Spielkern ohne Grafik: Flugwerte, Tests, Werk, Markt, Geld |
+| `js/plane.js` | Baut aus einem Entwurf das 3D-Flugzeug |
+| `js/world.js` | Werk, Zeichensaal, Wetter und Testflüge in 3D |
+| `js/main.js` | Oberfläche, Zeit, Speichern |
+| `test/` | Test des Spielkerns samt automatischem Probespieler |
+
+Es gibt keinen Build-Schritt. Three.js und die Schrift Barlow liegen mit ihren Lizenzen im Repo.
+
+## Testen
+
+```
+node test/sim.test.mjs
+```
