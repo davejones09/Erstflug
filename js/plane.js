@@ -52,6 +52,9 @@ export function form(d) {
     mid = curve([[0, dr], [ln * .6, -R * .1], [ln, 0], [t0, 0], [L, end + R * .2]]);
     pow = curve([[0, 2], [ln * .6, 2.15], [ln * 1.2, boxy ? 3.1 : 2.1], [t0, boxy ? 3.1 : 2.1], [L, 2]]); tum = () => 0;
   }
+  if (!small) { // Kabinenende und Haupttür [x0, x1, y0, y1], links in Flugrichtung
+    const n = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2)), x0 = F.ws2 + R * .55, w = d.pdoor === 'doppel' ? 1.25 : .7; F.front = d.doorPos === 'vorn'; F.cabEnd = Math.min(L * .76, x0 + Math.max(3, n) * (.8 + d.comfort * .1)); const a = F.front ? x0 - .12 : Math.min(L * .78 - w, F.cabEnd + .05); F.door = [a, a + w, -R * .7, R * .64];
+  } else { const pw = Math.min(.95, (F.roofEnd - F.roof - .06) / rows); F.door = [F.roof + .06, F.roof + .05 + pw, -R * .6, R * .9]; }
   F.at = x => { x = clamp(x, 0, L); const t = top(x), b = bot(x), m = clamp(mid(x), b + .01, t - .01); return { t, b, m, w: wid(x), n: pow(x), k: tum(x) }; };
   // Punkt auf dem Querschnitt, a = Winkel von oben
   F.pt = (c, a) => { const co = Math.cos(a), si = Math.sin(a), e = 2 / c.n, cy = Math.sign(co) * Math.abs(co) ** e, y = c.m + cy * (co > 0 ? c.t - c.m : c.m - c.b); let z = Math.sign(si) * Math.abs(si) ** e * c.w; if (c.k && y > F.waist * .6) z *= 1 - c.k * clamp((y - F.waist * .6) / (c.t - F.waist * .6), 0, 1) ** 1.15; return [y, z]; };
@@ -76,7 +79,7 @@ function paint(d, liv, primed, F) {
   const lk = look[d.mats.rumpf], baseC = liv.base || lk.base, mono = !!liv.base, col = liv.color, col2 = liv.color2, { R, L, small } = F, X = x => x / L * W;
   const orm = (r, m) => `rgb(0,${Math.round(r * 255)},${Math.round(m * 255)})`;
   g.fillStyle = primed ? PRIMER : baseC; g.fillRect(0, 0, W, H); q.fillStyle = primed ? orm(.75, .05) : orm(mono ? .75 : lk.rough, mono ? .05 : lk.metal); q.fillRect(0, 0, W, H);
-  const cabinH = small ? F.waist : R * .2;
+  const win = ['rund', 'oval', 'panorama'].includes(d.win) ? d.win : 'rect';
   for (const z of [1, -1]) {
     const ctx = [g, q]; ctx.forEach(k => { k.save(); if (z < 0) { k.translate(0, H); k.scale(1, -1); } });
     const Y = (x, y) => F.v(x, y) * H;
@@ -106,27 +109,28 @@ function paint(d, liv, primed, F) {
     if (small) {
       const w = F.waist, T = R * 1.14, r0 = F.roof, r1 = F.roofEnd, hi = T * .84, rows = Math.max(1, Math.ceil(d.seats / 2));
       glass([[F.fw + .1, 9], [r0 - .02, 9], [r0 + .03, w + .05], [F.fw + .3, w + .03], [F.fw + .1, R * .46]]); // Frontscheibe
-      line([[F.fw + .1, 9], [r0, 9]], 6, primed ? PRIMER : baseC);
-      const span = r1 - r0 - .06, pw = span / rows; for (let i = 0; i < rows; i++) { const a = r0 + .1 + i * pw, b = a + pw - .1, last = i === rows - 1; glass([[a, w + .05], [b + (last ? .12 : 0), w + .05], [b - (last ? .05 : 0), hi], [a + .02, hi]]); }
-      if (d.wingPos !== 'hoch' || rows > 1) { const a = r1 + .16, b = Math.min(F.rear - .15, a + .62); glass([[a, w + .07], [b, w + .05], [a + .1, hi * .86]]); }
+      if (d.shield !== 'rund') { for (const k of [g]) { k.fillStyle = primed ? PRIMER : baseC; k.fillRect(X(F.fw + .1), 0, X(r0 - F.fw - .1), 7); } }
+      const span = r1 - r0 - .06, pw = span / rows; if (win === 'panorama') glass([[r0 + .1, w + .03], [r1 + .1, w + .03], [r1 - .02, hi + .03], [r0 + .11, hi + .03]]); else if (win !== 'rect') for (let i = 0; i < rows; i++) { const h = (hi - w) * (win === 'rund' ? .98 : 1), ww = win === 'rund' ? h : Math.min(pw - .12, h * 1.55); glass(round(r0 + .1 + i * pw + (pw - .1 - ww) / 2, w + .05, ww, h - .04, h / 2 - .021)); } else for (let i = 0; i < rows; i++) { const a = r0 + .1 + i * pw, b = a + pw - .1, last = i === rows - 1; glass([[a, w + .05], [b + (last ? .12 : 0), w + .05], [b - (last ? .05 : 0), hi], [a + .02, hi]]); }
+      if (d.wingPos !== 'hoch' || rows > 1) { const a = r1 + .16, b = Math.min(F.rear - .15, a + .62); win === 'rund' || win === 'oval' ? glass(round(a, w + .05, .24, .2, .099)) : glass([[a, w + .07], [b, w + .05], [a + .1, hi * .86]]); }
       line([[r0 + .05, hi + .05], [r0 + .05 + Math.min(.95, pw), hi + .05], [r0 + .05 + Math.min(.95, pw), -R * .62], [r0 + .16, -R * .62], [r0 - .03, w]], 2.5); // Tür
       fill(round(r0 + .05 + Math.min(.95, pw) - .17, w - .12, .1, .025, .01), '#4a545a');
       if (d.door > 0) line(round(r1 + .25, -R * .45, d.door > 1 ? 1.05 : .6, R * .75, .05), 2.5);
       if (d.engCount === 1) for (let i = 0; i < 4; i++) line([[F.fw * .62 + i * .07, -R * .3], [F.fw * .58 + i * .07, -R * .52]], 3, 'rgba(15,20,24,.6)'); // Kühlschlitze
     } else {
-      const a = F.ws0, b = F.ws1, yb = R * .3, tp = x => F.at(x).t;
+      const one = d.shield === 'rund', a = F.ws0, b = F.ws1, yb = R * .3, tp = x => F.at(x).t;
       const pane = (v0, v1, x0, x1) => { for (const [k, rf] of [[g, 0], [q, 1]]) { k.beginPath(); k.moveTo(X(x0), v0[0] * H); k.lineTo(X(x1), v1[0] * H); k.lineTo(X(x1), v1[1] * H); k.lineTo(X(x0), v0[1] * H); k.closePath(); k.fillStyle = rf ? orm(.06, .35) : '#16242e'; k.fill(); } g.strokeStyle = 'rgba(15,22,28,.8)'; g.lineWidth = 3; g.stroke(); };
-      void tp; const lo = F.v(a + .1, yb * .9), lo2 = F.v(b, R * .36); pane([.006, lo * .52], [.007, lo2 * .5], a + .05, b - .03); pane([lo * .58, lo], [lo2 * .56, lo2], a + .07, b + .02);
+      void tp; const lo = F.v(a + .1, yb * .9), lo2 = F.v(b, R * .36); if (one) pane([0, lo], [0, lo2], a + .05, b); else { pane([.006, lo * .52], [.007, lo2 * .5], a + .05, b - .03); pane([lo * .58, lo], [lo2 * .56, lo2], a + .07, b + .02); }
       glass([[b + .1, R * .34], [b + .1, R * .68], [b + R * .34, R * .7], [b + R * .46, R * .36]]);
       const x0 = F.ws2 + R * .55, pitch = .8 + d.comfort * .1, rows = Math.ceil(d.seats / (d.dia >= 1.95 ? 3 : 2));
-      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch; if (x > L * .76) break; glass(round(x, R * .13, .3, R * .36, .09)); }
-      const dx = Math.min(L * .74, x0 + rows * pitch + .05); line(round(dx, -R * .62, .68, R * 1.24, .1), 3); fill(round(dx + .5, -R * .05, .1, .03, .01), '#4a545a');
-      if (d.door > 0) line(round(Math.min(L * .62, dx - (d.door > 1 ? 1.9 : 1.1)), d.door > 1 ? -R * .6 : -R * .85, d.door > 1 ? 1.6 : .8, d.door > 1 ? R * 1.25 : R * .6, .07), 3);
+      for (let i = 0; i < rows; i++) { const x = x0 + i * pitch, [ww, hh, rr] = { rect: [.3, R * .36, .09], rund: [.34, .34, .168], oval: [.27, R * .46, .133], panorama: [Math.min(.56, pitch - .16), R * .5, .11] }[win]; if (x > F.cabEnd) break; if (F.front && x < F.door[1] + .1) continue; glass(round(x + (.3 - ww) / 2, R * .31 - hh / 2, ww, hh, rr)); }
+      if (z < 0) { const [a0, a1, b0, b1] = F.door; line(round(a0, b0, a1 - a0, b1 - b0, .1), 3.5); if (d.pdoor === 'doppel') line([[(a0 + a1) / 2, b0], [(a0 + a1) / 2, b1]], 3); fill(round(d.pdoor === 'doppel' ? (a0 + a1) / 2 + .06 : a1 - .17, -R * .05, .1, .03, .01), '#4a545a'); glass(round((a0 + (d.pdoor === 'doppel' ? (a0 + a1) / 2 : a1)) / 2 - .1, R * .2, .2, .22, win === 'rund' ? .099 : .06)); } else { const e = F.cabEnd - .5; line(round(e, -R * .25, .5, R * .92, .09), 3); }
+      const dx = F.cabEnd + .4;
+      if (d.door > 0 && z > 0) line(round(Math.min(L * .62, dx - (d.door > 1 ? 1.9 : 1.1)), d.door > 1 ? -R * .6 : -R * .85, d.door > 1 ? 1.6 : .8, d.door > 1 ? R * 1.25 : R * .6, .07), 3);
     }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
     if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
-      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase().slice(0, 20), L * .42, R * .7, R * .26, col); } }
+      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, R * .7, R * .26 * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
@@ -213,6 +217,23 @@ export function buildPlane(d, liv = {}) {
   }
   const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 1.2)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
 
+  // Haupttür als eigenes Teil, das sich öffnen lässt
+  let door = null;
+  const openDoor = on => {
+    if (door) { body.remove(door); door.traverse(o => { o.geometry?.dispose(); if (o.material?.userData.own) { o.material.dispose(); } }); door = null; } if (!on) return;
+    const [x0, x1, y0, y1] = F.door, patch = (a, b, off) => { const p = [], uv = [], ix = [], N = 14; for (let i = 0; i <= 6; i++) for (let j = 0; j <= N; j++) { const x = lerp(a, b, i / 6), y = lerp(y0, y1, j / N), c = F.at(x), v = F.v(x, y), [yy, zz] = F.pt(c, v * Math.PI * 2); p.push(-x, yy, -(zz + off)); uv.push(x / L, 1 - v); } for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) { const k = i * (N + 1) + j; ix.push(k, k + 1, k + N + 1, k + 1, k + N + 2, k + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+    const own = o => { const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o }); m.userData.own = 1; return m; }, out = painted.clone(); out.side = THREE.DoubleSide; out.userData = { own: 1 };
+    door = new THREE.Group(); door.add(mesh(patch(x0 + .02, x1 - .02, .012), own({ color: 0x191512, roughness: 1, emissive: 0x3a2712, emissiveIntensity: .5 })));
+    const leaf = (a, b, hx, ang) => { const g = new THREE.Group(), m = mesh(patch(a, b, .02), out), zh = -(F.at(hx).w + .02); m.position.set(hx, 0, -zh); g.add(m); g.position.set(-hx, 0, zh); g.rotation.y = ang; door.add(g); };
+    if (!small && d.pdoor === 'treppe') {
+      const c = F.at((x0 + x1) / 2), zh = -F.pt(c, F.v((x0 + x1) / 2, y0) * Math.PI * 2)[1] - .03, g = new THREE.Group(), len = Math.min(Math.hypot(y0 - gyOf() - .12, .75), 2.4), xm = -(x0 + x1) / 2, w = x1 - x0, st = own({ color: 0xc9cfd2, roughness: .5, metalness: .4 }), drop = y0 - gyOf() - .1, run = Math.sqrt(Math.max(.15, len * len - drop * drop)), n = Math.max(3, Math.round(drop / .24));
+      for (const k of [-1, 1]) g.add(rod(V(xm + k * w * .47, y0, zh), V(xm + k * w * .47, y0 - drop, zh - run), .035, st), rod(V(xm + k * w * .47, y0 + .75, zh - .02), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st), rod(V(xm + k * w * .47, y0 - drop, zh - run), V(xm + k * w * .47, y0 - drop + .75, zh - run), .016, st));
+      for (let i = 0; i < n; i++) { const q = (i + .5) / n, b = mesh(new THREE.BoxGeometry(w * .92, .035, .24), st); b.position.set(xm, y0 - drop * q, zh - run * q); g.add(b); } door.add(g);
+    } else if (!small && d.pdoor === 'doppel') { const m = (x0 + x1) / 2; leaf(x0, m, x0, -2.1); leaf(m, x1, x1, 2.1); } else leaf(x0, x1, x0, small ? -1.05 : -2);
+    body.add(door);
+  };
+  const gyOf = () => gy;
+
   // Triebwerke
   const props = [], spinM = new THREE.MeshStandardMaterial({ color: liv.base ? '#2b3034' : liv.color2, roughness: .3, metalness: .15 }), cowlC = liv.base ? liv.color : liv.color;
   const prop = (x, y, z) => {
@@ -260,6 +281,7 @@ export function buildPlane(d, liv = {}) {
   root.userData = {
     ground: -gy, len: L, span: d.span, wy, parts,
     spin(v) { for (const p of props) { p.bl.rotation.x += v; const fast = Math.abs(v) > .35; p.dk.visible = fast; p.bl.visible = !fast || Math.abs(v) < .6; } },
+    door: openDoor,
     gearUp(on) { if (d.retract) parts.gear.visible = !on; },
     // p: Baufortschritt 0..1
     stage(p) {

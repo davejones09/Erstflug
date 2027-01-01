@@ -118,11 +118,11 @@ export const LIMITS = {
 const W = { rumpf: 'stahl', fluegel: 'stahl', leitwerk: 'holz' }, ALU = { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' };
 export const TYPES = {
   c9: { name: 'Atlas C-9', mil: 1, frame: 26000, license: 26000, survey: 190, kits: ['zivil', 'fracht'], seats: 14, text: 'Ausgemusterter Militärtransporter. Robust, geräumig und billig zu haben.',
-    d: { seats: 6, len: 14.8, dia: 1.95, nose: .25, tail: .7, span: 22, chord: 2.3, sweep: 0, wingPos: 'hoch', wx: .36, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1200, cargo: 900, cockpit: 0, comfort: 0, door: 1, mats: ALU } },
+    d: { seats: 6, len: 14.8, dia: 1.95, win: 'rund', pdoor: 'doppel', nose: .25, tail: .7, span: 22, chord: 2.3, sweep: 0, wingPos: 'hoch', wx: .36, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1200, cargo: 900, cockpit: 0, comfort: 0, door: 1, mats: ALU } },
   t3: { name: 'Atlas T-3', mil: 1, frame: 4200, license: 6000, survey: 90, kits: ['zivil'], seats: 2, text: 'Alter Militärtrainer. Flugschulen nehmen ihn gern, wenn er zivil zugelassen ist.',
     d: { seats: 2, len: 7.8, dia: 1.15, nose: .2, tail: .3, span: 11, chord: 1.7, sweep: 0, wingPos: 'tief', wx: .3, tailType: 'std', engCount: 1, engine: 'k6', fuel: 150, cargo: 10, cockpit: 0, comfort: 0, door: 0, mats: W } },
   m7: { name: 'Merkur 7', frame: 11000, license: 24000, survey: 170, kits: ['technik', 'fracht'], text: 'Linienflugzeug aus den Dreißigern. Gute Zelle, schwache Motoren.',
-    d: { seats: 12, len: 13.4, dia: 1.7, nose: .35, tail: .4, span: 18.5, chord: 2.2, sweep: 0, wingPos: 'tief', wx: .36, tailType: 'std', engCount: 2, engine: 'k6', fuel: 650, cargo: 160, cockpit: 0, comfort: 0, door: 1, mats: { rumpf: 'alu', fluegel: 'stahl', leitwerk: 'stahl' } } },
+    d: { seats: 12, len: 13.4, win: 'oval', dia: 1.7, nose: .35, tail: .4, span: 18.5, chord: 2.2, sweep: 0, wingPos: 'tief', wx: .36, tailType: 'std', engCount: 2, engine: 'k6', fuel: 650, cargo: 160, cockpit: 0, comfort: 0, door: 1, mats: { rumpf: 'alu', fluegel: 'stahl', leitwerk: 'stahl' } } },
   r2: { name: 'Rondo Reisevogel', frame: 4200, license: 7000, survey: 90, kits: ['technik'], text: 'Beliebter Viersitzer. Mit stärkerem Motor wird er richtig munter.',
     d: { seats: 4, len: 8, dia: 1.2, nose: .3, tail: .4, span: 11.4, chord: 1.6, sweep: 0, wingPos: 'hoch', wx: .3, tailType: 'std', engCount: 1, engine: 'k4', fuel: 170, cargo: 20, cockpit: 0, comfort: 0, door: 0, mats: { rumpf: 'stahl', fluegel: 'holz', leitwerk: 'holz' } } },
 };
@@ -134,4 +134,19 @@ export const KITS = {
 export const PATHS = {
   hersteller: { name: 'Hersteller', text: 'Du entwickelst eigene Flugzeuge. Mehr Risiko, mehr Gewinn.' },
   umruester: { name: 'Umrüster', text: 'Du baust alte Flugzeuge um. 30 % weniger Startgeld, dafür zwei C-9 samt Unterlagen im Hof.' },
+};
+
+/* ---------- Fenster und Türen ---------- */
+// life/val/mass/cost wirken auf Haltbarkeit, Kundenwert, Gewicht und Baukosten
+export const WINDOWS = {
+  rect: { name: 'Eckig', text: 'Einfach und günstig.' },
+  rund: { name: 'Rund', life: 1.04, text: 'Bullaugen verteilen die Kräfte besser: hält 4 % länger.' },
+  oval: { name: 'Oval', life: 1.02, val: 1.01, cost: 70, text: 'Hält etwas länger und wirkt elegant, kostet aber mehr.' },
+  panorama: { name: 'Panorama', val: 1.04, mass: 4, cost: 130, life: .97, text: 'Viel Aussicht, Kunden zahlen mehr. Schwerer und weniger haltbar.' },
+};
+export const SHIELDS = { geteilt: { name: 'Geteilt' }, rund: { name: 'Durchgehend' } };
+export const DOORS = {
+  std: { name: 'Standard', text: 'Leicht und einfach.' },
+  treppe: { name: 'Mit Treppe', mass: 42, cost: 1300, air: 1.035, text: 'Klappt als Treppe herunter. Airlines brauchen keine Treppe am Platz.' },
+  doppel: { name: 'Doppeltür', mass: 55, cost: 1700, air: 1.01, load: 5, text: 'Breiter Einstieg, auch für sperrige Fracht.' },
 };

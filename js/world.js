@@ -105,8 +105,11 @@ export class World {
     const xx = x0 - 1.4; ln(V(xx, .03, -d.span / 2), V(xx, .03, d.span / 2), V(xx - .4, .03, -d.span / 2), V(xx + .4, .03, -d.span / 2), V(xx - .4, .03, d.span / 2), V(xx + .4, .03, d.span / 2)); const b = this.label(d.span.toLocaleString('de-DE', { minimumFractionDigits: 1 }) + ' m', .9 * k); b.position.set(xx - .6, .5, 0); this.dims.add(b);
     // Schwerpunkt und Auftriebspunkt
     const mark = (x, c) => { const o = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 4), new THREE.MeshBasicMaterial({ color: c })); o.position.set(x1 - x * d.len, .25, 0); this.dims.add(o); const g = new THREE.BufferGeometry().setFromPoints([V(x1 - x * d.len, 0, 0), V(x1 - x * d.len, p.position.y + d.dia, 0)]); this.dims.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: .7 }))); }; mark(st.cg, 0xffb02e); mark(st.np, 0x7fe3ff);
+    if (this.doorOn) p.userData.door(true);
     if (this.windOn) this.setWind(true);
   }
+  // Tür zeigen: Kamera schwenkt auf die linke Seite
+  setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55; this.fly = { p: V(x - r * .25, r * .28 + 1, -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
   setWind(on) {
     this.windOn = on; if (this.wind) { this.studio.remove(this.wind); this.wind.geometry.dispose(); this.wind.material.dispose(); this.wind = null; } if (!on || !this.dp) return;
     const d = this.ds, cy = this.dp.position.y, rows = [], N = 46, x1 = d.len * .4; for (const y of [-.9, -.35, .3, .85, 1.5]) for (let i = -9; i <= 9; i++) rows.push([y * d.dia, i / 9 * d.span * .56]);

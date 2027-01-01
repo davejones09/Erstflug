@@ -52,7 +52,9 @@ export function computeStats(d, S) {
   const cargo = Math.min(d.cargo, cargoMax);
 
   const eng = n * E.mass * 1.28, cp = D.COCKPIT[d.cockpit];
-  const cabin = d.seats * (9 + d.comfort * 6) + 25 + cp.mass + d.door * 14 + d.seats * 3;
+  let cabin = d.seats * (9 + d.comfort * 6) + 25 + cp.mass + d.door * 14 + d.seats * 3;
+  const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
+  cabin += d.seats * (wi.mass || 0) + (dr.mass || 0);
   let mtow = 1200, m = {};
   for (let i = 0; i < 14; i++) {
     const k = Math.pow(mtow / 1000, .22);
@@ -92,9 +94,9 @@ export function computeStats(d, S) {
   const mat = ['fluegel', 'rumpf', 'leitwerk'];
   const air = mat.reduce((a, k) => a + m[k], 0);
   const matCost = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].cost, 0) * 13;
-  const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1);
+  const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * (wi.life || 1);
   const time = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].time, 0) / air;
-  const matTotal = Math.round(matCost + n * E.price * 1.05 + cp.cost + d.seats * (70 + d.comfort * 210) + m.gear * (d.retract ? 22 : 9) + d.door * 650 + (d.winglets ? 900 : 0));
+  const matTotal = Math.round(matCost + n * E.price * 1.05 + cp.cost + d.seats * (70 + d.comfort * 210) + m.gear * (d.retract ? 22 : 9) + d.door * 650 + (d.winglets ? 900 : 0) + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0));
   const labor = Math.round((34 + air * .2 * time + n * 14 + d.seats * 2.6 + (d.retract ? 20 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
   const noise = E.noise + (n - 1) * 3;
   const cost100 = burn * .55 + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
@@ -133,7 +135,7 @@ export function access(r) {
 
 /* ---------- Kundenwert ---------- */
 export function valueFor(seg, d, s, S) {
-  const k = D.DIFF[S.diff].value * (S.market?.[seg] || 1), life = clamp(s.life, .4, 1.3);
+  const wv = D.WINDOWS[d.win]?.val || 1, dr = (d.dia >= 1.5 && D.DOORS[d.pdoor]) || D.DOORS.std, k = D.DIFF[S.diff].value * (S.market?.[seg] || 1) * (seg === 'privat' || seg === 'airline' ? wv : 1) * (seg === 'airline' ? dr.air || 1 : 1) * (seg === 'privat' && d.shield === 'rund' ? 1.02 : 1), life = clamp(s.life, .4, 1.3);
   if (seg === 'schule') {
     if (d.seats < 2 || d.seats > 4 || d.engCount > 1) return 0;
     let v = 16200 + (d.seats - 2) * 2600; v *= .72 + .28 * life; v *= clamp(1.28 - (s.hour - 22) * .009, .6, 1.2); v *= clamp(1.25 - (s.stall - 75) * .008, .7, 1.1);
@@ -146,10 +148,10 @@ export function valueFor(seg, d, s, S) {
   }
   if (seg === 'fracht') {
     if (d.seats > 0 || d.cockpit < 1) return 0;
-    let v = s.freeCargo * 52 + 16000; v *= clamp(.72 + s.range / 2800, .7, 1.15); v *= clamp(.75 + s.cruise / 1200, .85, 1.1); v *= .76 + .24 * life; return v * k;
+    let v = s.freeCargo * (52 + (dr.load || 0)) + 16000; v *= clamp(.72 + s.range / 2800, .7, 1.15); v *= clamp(.75 + s.cruise / 1200, .85, 1.1); v *= .76 + .24 * life; return v * k;
   }
   if (d.seats < 6 || d.cockpit < 1) return 0;
-  let v = d.seats * 6900 + s.freeCargo * (30 + d.door * 7) + 9000;
+  let v = d.seats * 6900 + s.freeCargo * (30 + d.door * 7 + (dr.load || 0)) + 9000;
   v *= clamp(1.32 - s.seatKm * .042, .55, 1.2); v *= clamp(.7 + s.range / 2600, .7, 1.15); v *= .76 + .24 * life; v *= clamp(.72 + s.cruise / 1150, .85, 1.1);
   if (d.engCount === 1) v *= .72; if (d.cockpit > 1) v *= 1.08; if (d.comfort === 0) v *= .93;
   return v * k;
