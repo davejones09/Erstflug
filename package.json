@@ -1,1 +1,1 @@
-{"type":"module","private":true,"name":"erstflug","version":"1.1.0","scripts":{"test":"node test/sim.test.mjs","start":"python3 -m http.server 8080"}}
+{"type":"module","private":true,"name":"erstflug","version":"1.2.0","scripts":{"test":"node test/sim.test.mjs","start":"python3 -m http.server 8080"}}

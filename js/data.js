@@ -39,7 +39,14 @@ export const COCKPIT = [
   { name: 'Funknavigation', mass: 62, cost: 5200, needs: 'funknav', text: 'Airlines zahlen dafür mehr' },
 ];
 export const COMFORT = ['Spartanisch', 'Standard', 'Komfort'];
-export const CARGODOOR = ['Klappe', 'Ladetür', 'Großes Tor'];
+// Ladetore: f = Wert für Frachtkunden, from = Jahr, ab dem es das gibt
+export const CARGO = [
+  { name: 'Klappe', f: 0, mass: 0, cost: 0, text: 'Kleine Klappe für Koffer.' },
+  { name: 'Ladetür', f: 1, mass: 14, cost: 650, text: 'Platz für Kisten und Post.' },
+  { name: 'Großes Tor', f: 2, mass: 28, cost: 1300, text: 'Seitliches Frachttor, klappt nach oben auf.' },
+  { name: 'Heckrampe', f: 2.4, mass: 90, cost: 3200, from: 1955, big: 1, high: 1, text: 'Fahrzeuge rollen direkt hinein. Nur für Hochdecker ab 1,50 m Durchmesser.' },
+  { name: 'Unterflurluken', f: 2.3, mass: 36, cost: 2100, from: 1960, big: 1, text: 'Zwei Luken im Bauch wie bei modernen Airlinern: Fracht und Passagiere stören sich nicht.' },
+];
 
 export const RESEARCH = {
   ganzmetall: { branch: 'Materialien', name: 'Ganzmetallbau', effort: 420, cost: 22000, text: 'Schaltet Aluminium frei.' },
@@ -142,11 +149,37 @@ export const WINDOWS = {
   rect: { name: 'Eckig', text: 'Einfach und günstig.' },
   rund: { name: 'Rund', life: 1.04, text: 'Bullaugen verteilen die Kräfte besser: hält 4 % länger.' },
   oval: { name: 'Oval', life: 1.02, val: 1.01, cost: 70, text: 'Hält etwas länger und wirkt elegant, kostet aber mehr.' },
+  modern: { name: 'Modern', from: 1965, val: 1.03, life: 1.02, cost: 160, text: 'Große, gerundete Kabinenfenster der Jet-Ära.' },
+  dimm: { name: 'Dimmbar', from: 2008, val: 1.07, mass: 1, cost: 480, text: 'Übergroße Scheiben, die sich elektrisch abdunkeln.' },
   panorama: { name: 'Panorama', val: 1.04, mass: 4, cost: 130, life: .97, text: 'Viel Aussicht, Kunden zahlen mehr. Schwerer und weniger haltbar.' },
 };
-export const SHIELDS = { geteilt: { name: 'Geteilt' }, rund: { name: 'Durchgehend' } };
+export const SHIELDS = { geteilt: { name: 'Geteilt' }, rund: { name: 'Durchgehend' }, maske: { name: 'Schwarze Maske', from: 2005 } };
 export const DOORS = {
   std: { name: 'Standard', text: 'Leicht und einfach.' },
   treppe: { name: 'Mit Treppe', mass: 42, cost: 1300, air: 1.035, text: 'Klappt als Treppe herunter. Airlines brauchen keine Treppe am Platz.' },
+  plug: { name: 'Druckdicht', from: 1960, mass: 18, cost: 900, air: 1.025, life: 1.02, text: 'Moderne Kabinentür, schwenkt parallel zum Rumpf nach vorn.' },
   doppel: { name: 'Doppeltür', mass: 55, cost: 1700, air: 1.01, load: 5, text: 'Breiter Einstieg, auch für sperrige Fracht.' },
 };
+
+/* ---------- Konkurrenz ---------- */
+// pow = Stärke je Kundengruppe, 1 entspricht einem guten Flugzeug von dir
+export const RIVALS = [
+  { id: 'kestrel', name: 'Kestrel Aircraft', short: 'Kestrel', land: 'Westinseln', color: '#8a2b2b', color2: '#e8d9a8', text: 'Platzhirsch bei Flugschulen. Solide und günstig.', pow: { schule: .62, privat: .5, airline: .2, fracht: .15 } },
+  { id: 'volanta', name: 'Volanta', short: 'Volanta', land: 'Südküste', color: '#2c6e63', color2: '#f2c14e', text: 'Elegante Reiseflugzeuge für Leute mit Geld.', pow: { schule: .25, privat: .62, airline: .3, fracht: .15 } },
+  { id: 'borealis', name: 'Borealis Werke', short: 'Borealis', land: 'Nordmark', color: '#3d4f7d', color2: '#c7d3de', text: 'Robuste Zweimotorige für Airlines und Fracht.', pow: { schule: .15, privat: .25, airline: .62, fracht: .55 } },
+];
+/* ---------- Werksausbau ---------- */
+export const BUILDINGS = {
+  montage: { name: 'Zweite Montagelinie', cost: 260000, days: 120, upkeep: 2600, max: 2, text: 'Drei weitere Stationen. Lohnt sich ab etwa 30 Arbeitern.' },
+  buero: { name: 'Konstruktionsbüro', cost: 110000, days: 75, upkeep: 1100, text: 'Ingenieure arbeiten 25 % schneller, Platz für 50.' },
+  lager: { name: 'Materiallager', cost: 70000, days: 50, upkeep: 600, text: 'Material 7 % günstiger, Knappheit trifft dich nicht.' },
+  kantine: { name: 'Werkskantine', cost: 60000, days: 45, upkeep: 900, text: 'Zufriedene Leute bauen 10 % schneller.' },
+  pruef: { name: 'Prüfhalle', cost: 95000, days: 70, upkeep: 800, text: 'Bodentests finden viele Mängel schon vor dem Erstflug.' },
+};
+/* ---------- Welt (1 Einheit = 5 km), rw = Landebahn 1950, g = Wachstum bis 2000 ---------- */
+export const CITIES = [
+  ['Halvik', 430, 110, 1300, 1.2], ['Brückstadt', 500, 270, 1700, 1.3], ['Porto Sero', 480, 490, 1400, 1.4], ['Frosthamn', 400, 40, 900, .6], ['Kap Nebel', 385, 230, 1000, .7],
+  ['Ostmark', 625, 250, 1800, 1.3], ['Lindental', 560, 330, 650, .3], ['Grauspitz', 545, 385, 480, .1], ['Merlehafen', 300, 330, 620, .4], ['Insel Amsel', 262, 300, 420, .1], ['Valdez', 590, 480, 1500, 1.4],
+  ['Santa Coral', 400, 540, 800, .8], ['Nordwacht', 520, 70, 760, .4], ['Hochried', 600, 350, 540, .1], ['Silbersee', 660, 160, 720, .5], ['Weststrand', 190, 210, 1600, 1.5], ['Neu Hallig', 150, 300, 1000, 1], ['Kestrel Bay', 230, 130, 1250, 1],
+  ['Steppenau', 760, 210, 900, .9], ['Karavan', 800, 330, 1100, 1.2], ['Goldküste', 870, 430, 1700, 1.4], ['Perlenstadt', 900, 250, 2000, 1.3], ['Dschungelpass', 790, 470, 460, .1], ['Feuerinsel', 660, 560, 600, .5], ['Eiskap', 720, 70, 560, .2], ['Teufelsgrat', 455, 330, 500, .1],
+];
