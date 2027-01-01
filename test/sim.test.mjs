@@ -140,3 +140,14 @@ console.log('OK Airliner');
   const mt = S.models.find(m => m.d.mil === 'transport' && !m.kit); if (mt) { const v = G.variant(S, mt, 'zivil'); assert.ok(!v.mil && G.valueFor('fracht', v, G.computeStats(v, S), S) + G.valueFor('gfracht', v, G.computeStats(v, S), S) > 0, 'Zivilversion'); }
 }
 console.log('OK Staat');
+
+/* ---------- Großprojekte ---------- */
+{
+  const S = G.newGame({ name: 'G', loc: 'mitte', diff: 'normal', seed: 9 }); S.cash = 9e8; S.day = 40 * 365; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1;
+  const show = (n, d) => { d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30; console.log(n, JSON.stringify({ wx: d.wx, sitze: d.seats, t: +(s.mtow / 1000).toFixed(1), leer: +(s.oew / 1000).toFixed(1), kmh: s.cruise | 0, km: s.range | 0, bahn: s.runway, steig: +s.climb.toFixed(1), margin: s.margin | 0, kosten: +(c / 1e6).toFixed(2), arbeit: s.labor, entw: +(G.devCost(s, d, S) / 1e6).toFixed(1), jahre: +(G.devEffort(s, d, S) / 180 / 365 * 1.0).toFixed(1), wert: Object.fromEntries(Object.keys(D.SEGMENTS).map(k => [k, +(G.valueFor(k, d, s, S) / c).toFixed(2)]).filter(x => x[1])) }), s.warns.map(w => w.t), s.block); return s; };
+  for (const p of ['ueber', 'doppel']) { const d = G.fresh(p), s = show(p, d); assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p); show(p + ' cfk', { ...G.fresh(p), mats: { rumpf: p === 'ueber' ? 'titan' : 'cfk', fluegel: 'cfk', leitwerk: 'cfk' } }); }
+  show('kurzjet cfk', { ...G.fresh('kurzjet'), mats: { rumpf: 'cfk', fluegel: 'cfk', leitwerk: 'cfk' } });
+  for (const b of ['gross', 'mega', 'zweig']) { assert.equal(G.build(S, b), null, b); for (let i = 0; i < 310; i++) { G.tick(S); S.inbox = []; S.cash = 9e8; } } assert.equal(S.mega.length, 6); assert.equal(S.big.length, 6);
+  const d = G.fresh('kurzjet'); d.wx = G.autoBalance(d, S); S.models.push({ id: 900, name: 'Schau', d, s: G.computeStats(d, S), phase: 'serie', cert: S.day, tests: {}, flaws: [], found: [], built: 0, sold: 0, fix: 0, price: 0 }); let n = 0; for (let i = 0; i < 1500; i++) { G.tick(S); S.cash = 9e8; if (S.inbox.some(e => e.type === 'schau')) { const r = S.rep; assert.equal(G.presentShow(S, 900), null); assert.ok(S.rep >= r); n++; } S.inbox = []; } assert.ok(n >= 1 && n <= 3, 'Schau ' + n);
+}
+console.log('OK Großprojekte');

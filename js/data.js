@@ -24,7 +24,7 @@ export const DIFF = {
 export const MATERIALS = {
   holz: { name: 'Holz und Stoff', mass: .86, cost: .55, life: .5, time: .85, maxMtow: 2600, smooth: 1.06, text: 'Billig und leicht, hält aber nicht lange. Nur für Kleine.' },
   stahl: { name: 'Stahlrohr', mass: 1.17, cost: .72, life: .85, time: 1, maxMtow: 9000, smooth: 1.1, text: 'Sehr fest und günstig, aber schwer.' },
-  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 500000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
+  alu: { name: 'Aluminium', mass: 1, cost: 1, life: 1, time: 1.05, maxMtow: 620000, smooth: 1, needs: 'ganzmetall', text: 'Guter Allrounder mit glatter Haut.' },
   titan: { name: 'Titan', mass: .84, cost: 4.6, life: 1.45, time: 1.45, maxMtow: 900000, smooth: 1, needs: 'titan', text: 'Fest, leicht und hitzefest. Sehr teuer und aufwendig zu bauen.' },
 };
 export const MAT_GROUPS = { rumpf: 'Rumpf', fluegel: 'Flügel', leitwerk: 'Leitwerk' };
@@ -278,7 +278,9 @@ export const LIMITS_WIDE = { seats: [2, 480, 1, ''], len: [6, 76, .1, 'm'], dia:
 // Klassen: Anteil der Sitze je Reihe, Reihenabstand, Gewicht, was Airlines dafür rechnen
 export const CLASSES = { f: { name: 'Erste Klasse', k: .46, pitch: 1.5, mass: 62, pay: 4.4, cost: 2600, color: '#b8442e' }, b: { name: 'Business', k: .67, pitch: 1.02, mass: 30, pay: 2.3, cost: 900, color: '#e2b23a' }, y: { name: 'Economy', k: 1, pitch: .81, mass: 13, pay: 1, cost: 240, color: '#3b6a8c' } };
 export const perRow = (cls, dia) => Math.max(2, Math.round(abreast(dia) * CLASSES[cls].k));
-export const cabinSeats = d => d.cab ? ['f', 'b', 'y'].reduce((a, c) => a + d.cab[c] * perRow(c, d.dia), 0) : d.seats;
+export const upperRow = d => Math.max(4, abreast(d.dia) - 2);
+export const upperSeats = d => d.doppel && d.cab ? (d.cab.o || 0) * upperRow(d) : 0;
+export const cabinSeats = d => d.cab ? ['f', 'b', 'y'].reduce((a, c) => a + d.cab[c] * perRow(c, d.dia), 0) + upperSeats(d) : d.seats;
 // Reihenfolge in der Kabine von vorn nach hinten: Liste aus {k, x, l, n}
 export function cabinLayout(d) {
   const out = []; let x = .3; const add = (k, l, n = 0) => { out.push({ k, x, l, n }); x += l; };
@@ -323,3 +325,26 @@ export const TENDERS = {
 };
 export const NEEDS = { runway: ['Landebahn höchstens', 'm', -1], range: ['Reichweite mindestens', 'km', 1], cargo: ['Nutzlast mindestens', 'kg', 1], vmax: ['Höchsttempo mindestens', 'km/h', 1], climb: ['Steigen mindestens', 'm/s', 1], cruise: ['Reisetempo mindestens', 'km/h', 1], seats: ['Sitze mindestens', '', 1] };
 export const STATES = ['Republik Nordmark', 'Königreich Valdez', 'Ostmark', 'Föderation Karavan', 'Republik Weststrand', 'Inselstaat Goldküste'];
+
+/* ---------- Großprojekte ---------- */
+MATERIALS.cfk = { name: 'Kohlefaser', mass: .77, cost: 3.1, life: 1.55, time: 1.2, maxMtow: 900000, smooth: .94, needs: 'verbund', text: 'Leicht, rostfrei und spiegelglatt. Macht jedes Flugzeug sparsamer, verträgt aber keine Überschallhitze.' };
+RESEARCH.verbund = { branch: 'Materialien', name: 'Verbundwerkstoffe', effort: 16000, cost: 6000000, needs: 'titan', from: 1978, text: 'Schaltet Kohlefaser frei: 23 % leichter als Aluminium.' };
+RESEARCH.ueberschall = { branch: 'Aerodynamik', name: 'Überschallverkehr', effort: 15000, cost: 5500000, needs: ['verkehr', 'titan'], from: 1965, text: 'Deltaflügel und doppelte Schallgeschwindigkeit. Schaltet die Falk J170 frei.' };
+RESEARCH.doppeldeck = { branch: 'Aerodynamik', name: 'Doppeldecker', effort: 22000, cost: 9000000, needs: 'grossraum', from: 1985, text: 'Zwei durchgehende Decks für bis zu 850 Sitze. Schaltet die Vega F320 frei.' };
+ENGINES.j170 = { name: 'Falk J170', type: 'jet', kn: 155, mass: 2900, price: 890000, sfc: 92, noise: 119, dia: 1.25, needs: 'ueberschall', text: 'Turbojet mit Nachbrenner für Überschallflugzeuge' };
+ENGINES.f320 = { name: 'Vega F320', type: 'jet', kn: 318, mass: 6300, price: 2100000, sfc: 31, noise: 97, dia: 2.95, needs: 'doppeldeck', text: 'Der stärkste und sparsamste Fan' };
+export const LIMITS_SST = { chord: [1, 17, .05, 'm'], len: [6, 76, .1, 'm'], fuel: [50, 210000, 500, 'l'] };
+export const LIMITS_DD = { seats: [1, 860, 1, ''], len: [6, 80, .1, 'm'], dia: [1, 7.2, .05, 'm'], span: [8, 80, .1, 'm'], chord: [1, 17, .05, 'm'], fuel: [50, 330000, 500, 'l'], cargo: [0, 160000, 500, 'kg'] };
+SEGMENTS.ueber = { name: 'Überschall-Airline', plural: 'Überschall-Airlines', perYear: 1.1, runway: [2800, 4300], qty: [1, 4], from: 1968 };
+NAMES.ueber = ['Transglobe Concourse', 'Königlich Nordmark Airways', 'Perlenstadt Mach 2', 'Weststrand World'];
+for (const r of RIVALS) r.pow.ueber = { aerion: .5, kestrel: .2, volanta: .15, borealis: .35 }[r.id] ?? .1;
+Object.assign(PROFILES, {
+  ueber: { name: 'Überschalljet', req: ['ueberschall'], text: 'Deltaflügel, spitze Nase, über 2.000 km/h. Wenige Kunden, aber die zahlen fast jeden Preis. Ein Prestigeprojekt.', goal: { seats: 100, range: 6000, runway: 3500, price: 17000000 },
+    d: { len: 61, dia: 2.9, nose: 1, tail: .5, span: 25.6, chord: 14.8, sweep: 0, delta: true, wingPos: 'tief', wx: .4, tailType: 'std', engCount: 4, engPos: 'fluegel', engine: 'j170', fuel: 118000, cargo: 800, cockpit: 2, comfort: 2, door: 0, press: true, retract: true, win: 'rund', pdoor: 'plug', shield: 'geteilt', doorPos: 'vorn', cab: { f: 0, b: 0, y: 25, py: .94, wc: 3, gal: 3 }, seats: 0 } },
+  doppel: { name: 'Doppeldecker', req: ['doppeldeck'], text: 'Zwei volle Decks. Der größte Verkehrsjet der Welt, für die vollsten Strecken. Braucht lange Pisten.', goal: { seats: 560, range: 11000, runway: 3500, price: 26000000 },
+    d: { len: 72.5, dia: 7, nose: .4, tail: .5, span: 78, chord: 11.6, sweep: 33, wingPos: 'tief', wx: .42, tailType: 'std', engCount: 4, engPos: 'fluegel', engine: 'f320', fuel: 265000, cargo: 14000, cockpit: 2, comfort: 1, door: 4, press: true, retract: true, win: 'modern', pdoor: 'plug', shield: 'maske', doorPos: 'vorn', doppel: true, cab: { f: 2, b: 8, y: 30, o: 24, py: .84, wc: 15, gal: 8 }, seats: 0 } },
+});
+BUILDINGS.zweig = { name: 'Zweigwerk im Ausland', cost: 6500000, days: 300, upkeep: 42000, after: 'mega', text: 'Je drei weitere Plätze für Großhalle und Endmontage. Steht in einer anderen Stadt, deshalb siehst du es hier nicht.' };
+// Flugschau alle zwei Jahre
+export const SHOW_YEARS = 2;
+TESTS.schau = { name: 'Luftfahrtschau', cond: 'klar', days: 1, hidden: 1, text: '' };
