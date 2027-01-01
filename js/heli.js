@@ -41,7 +41,7 @@ export function buildHeli(d, liv = {}) {
   liv = { color: '#1f4e79', color2: '#e2582a', ...liv }; if (d.mil || d.paint) { const b = (PAINTS[d.paint] || PAINTS.grau).base; liv = { ...liv, base: b, color: b, color2: b }; }
   const { loft, rod, mesh, wheel, surface, fuselage, std } = H, dark = () => std('dark', { color: 0x1b1f22, roughness: .7, metalness: .2 }), steel = () => std('steel', { color: 0xa3adb3, roughness: .32, metalness: .85 }), exh = () => std('exhaust', { color: 0x5d5148, roughness: .55, metalness: .7 });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const F = heliForm(d), { L, R } = F, kind = d.heli, multi = kind === 'multi', tp = ['tp', 'el'].includes(ENGINES[d.engine].type), parts = {}; for (const k of ['frame', 'wings', 'tail', 'engines', 'gear', 'jacks']) body.add(parts[k] = new THREE.Group());
-  const fg = fuselage(F), total = fg.index.count, painted = paint(d, liv, false, F), skinC = liv.base || '#f3f2ec', own = [painted]; let primed = null; parts.skin = mesh(fg, painted); body.add(parts.skin);
+  F.lod = !!liv.lod; const fg = fuselage(F), total = fg.index.count, painted = paint(d, liv, false, F), skinC = liv.base || '#f3f2ec', own = [painted]; let primed = null; parts.skin = mesh(fg, painted); body.add(parts.skin);
   const pm = (c, o = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: .4, side: THREE.DoubleSide, ...o }); own.push(m); return m; }, finM = pm(liv.color), fin2 = pm(liv.color2);
   // Rotoren
   const rr = multi ? d.span * .135 : d.span / 2, rotors = [], bm = pm(0x262b2f, { roughness: .6 }), tm = pm(0xf0c02c), discM = new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false }); own.push(discM);
@@ -69,7 +69,7 @@ export function buildHeli(d, liv = {}) {
   body.position.set(L * .4, 0, 0);
   root.userData = { heli: 1, ground: -gy, len: L, span: d.span, wy: R, parts, jet: false, door: openDoor, cabin() {}, bend() {}, gearUp() {}, doorAt: { x: -(a + b) / 2 + L * .4, y: y0, z: R },
     spin(v) { for (const r of rotors) { r.g.rotation[r.ax] += v * r.dir * .9; r.dk.visible = Math.abs(v) > .35; } },
-    stage(p) { const fin = p >= .86; if (!fin && !primed) own.push(primed = paint(d, liv, true, F)); parts.skin.material = fin ? painted : primed; const q = clamp(p / .36, 0, 1); parts.skin.visible = q > 0; fg.setDrawRange(0, q >= 1 ? total : Math.floor(H.SN * q) * H.SM * 6); parts.tail.visible = p >= .45; parts.gear.visible = p >= .55; parts.engines.visible = p >= .7; },
+    stage(p) { const fin = p >= .86; if (!fin && !primed) own.push(primed = paint(d, liv, true, F)); parts.skin.material = fin ? painted : primed; const q = clamp(p / .36, 0, 1); parts.skin.visible = q > 0; fg.setDrawRange(0, q >= 1 ? total : Math.floor(F.SN * q) * F.SM * 6); parts.tail.visible = p >= .45; parts.gear.visible = p >= .55; parts.engines.visible = p >= .7; },
     dispose() { root.traverse(o => o.geometry?.dispose()); own.forEach(m => { m.map?.dispose(); m.dispose(); }); } };
   root.position.y = -gy; root.userData.stage(1); void abreast; return root;
 }

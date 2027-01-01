@@ -181,7 +181,7 @@ export class World {
     let i = 0, b = 0, c2 = 0; for (const m of S.models) if (sizeOf(m.d) === 2) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && c2 < 3; k++) put('s' + m.id + k, m, 1, 672 + c2++ * 84, 112, -.5, this.park); } else if (isBig(m.d)) { for (let k = 0; k < Math.min(2, S.stock[m.id] || 0) && b < 3; k++) put('s' + m.id + k, m, 1, 365 + b++ * 42, 52, -.5, this.park); } else for (let k = 0; k < Math.min(3, S.stock[m.id] || 0); k++) if (i < 5) put('s' + m.id + k, m, 1, -44 + i++ * 22, 30, -.6, this.park);
     S.frames.filter(f => !isBig(base(S, f.ref).d)).slice(0, 5 - i).forEach((f, j) => put('f' + f.id, { id: f.id, d: base(S, f.ref).d, old: oldLiv(S, f.ref) }, 1, 44 - j * 24, 31, -.6, this.park));
     for (const [k, o] of this.pool) if (!want.has(k) || want.get(k).grp !== o.grp) { o.grp.remove(o.g); o.g.userData.dispose(); this.pool.delete(k); }
-    for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...(w.m.old || liv), reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1, mid: w.m.id }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
+    for (const [k, w] of want) { let o = this.pool.get(k); if (!o) { const g = buildPlane(w.m.d, { ...(w.m.old || liv), lod: 1, reg: 'EF-' + String(w.m.id).padStart(3, '0') }); o = { g, grp: w.grp, st: -1, mid: w.m.id }; w.grp.add(g); this.pool.set(k, o); g.position.x = w.x; }
       o.tx = w.x + w.m.d.len * .1; o.g.position.z = w.z; o.g.rotation.y = w.ry; const q = Math.floor(w.p * 60); if (q !== o.st) { o.st = q; o.g.userData.stage(w.p >= 1 ? 1 : w.p); } }
   }
 
