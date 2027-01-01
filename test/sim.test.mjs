@@ -4,7 +4,7 @@ import * as G from '../js/sim.js';
 import * as D from '../js/data.js';
 
 const S0 = G.newGame({ name: 'T', loc: 'mitte', diff: 'normal', seed: 1 });
-for (const p of Object.keys(D.PROFILES)) {
+for (const p of Object.keys(D.PROFILES).filter(p => !D.PROFILES[p].heli)) {
   const d = G.fresh(p); d.wx = G.autoBalance(d, S0); const s = G.computeStats(d, S0);
   console.log(p, 'wx', d.wx, { mtow: s.mtow, oew: s.oew, vmax: s.vmax | 0, cruise: s.cruise | 0, range: s.range | 0, runway: s.runway, climb: +s.climb.toFixed(1), margin: +s.margin.toFixed(0), mat: s.matTotal, labor: s.labor, hour: +s.hour.toFixed(0), sk: +s.seatKm.toFixed(1), cargoMax: s.cargoMax, life: +s.life.toFixed(2) }, s.block, s.warns.map(w => w.t));
   console.log('  Wert', Object.keys(D.SEGMENTS).map(k => k + ' ' + Math.round(G.valueFor(k, d, s, S0))).join(', '));
@@ -151,3 +151,15 @@ console.log('OK Staat');
   const d = G.fresh('kurzjet'); d.wx = G.autoBalance(d, S); S.models.push({ id: 900, name: 'Schau', d, s: G.computeStats(d, S), phase: 'serie', cert: S.day, tests: {}, flaws: [], found: [], built: 0, sold: 0, fix: 0, price: 0 }); let n = 0; for (let i = 0; i < 1500; i++) { G.tick(S); S.cash = 9e8; if (S.inbox.some(e => e.type === 'schau')) { const r = S.rep; assert.equal(G.presentShow(S, 900), null); assert.ok(S.rep >= r); n++; } S.inbox = []; } assert.ok(n >= 1 && n <= 3, 'Schau ' + n);
 }
 console.log('OK Großprojekte');
+
+/* ---------- Hubschrauber ---------- */
+{
+  const S = G.newGame({ name: 'H', loc: 'mitte', diff: 'normal', seed: 9 }); S.cash = 9e7; S.day = 14 * 365; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1;
+  const show = (n, d) => { d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30; console.log(n, JSON.stringify({ wx: d.wx, t: s.mtow, leer: s.oew, kw: s.kw | 0, ratio: +s.ratio.toFixed(2), last: +s.load.toFixed(2), schwebe: s.hover, kmh: s.cruise | 0, km: s.range | 0, steig: +s.climb.toFixed(1), margin: s.margin | 0, fracht: s.freeCargo, max: s.cargoMax, kosten: c | 0, arbeit: s.labor, entw: G.devCost(s, d, S), wert: Object.fromEntries(Object.keys(D.SEGMENTS).map(k => [k, +(G.valueFor(k, d, s, S) / c).toFixed(2)]).filter(x => x[1])) }), s.warns.map(w => w.t), s.block); return s; };
+  for (const p of ['hleicht', 'hmittel', 'hlast']) { const s = show(p, G.fresh(p)); assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p); } show('koax', { ...G.fresh('hmittel'), heli: 'koax', len: 9.5 });
+  const a = G.computeStats(G.fresh('hmittel'), S), b = G.computeStats({ ...G.fresh('hmittel'), span: 12 }, S); assert.ok(b.hover < a.hover, 'Kleiner Rotor schwebt schlechter');
+  for (const r of S.rivals) for (const seg of ['rettung', 'offshore', 'kran']) for (const y of [1954, 1970]) assert.equal(G.computeStats(G.rivalDesign({ seg, y, s: 4711 + y }), S).block.length, 0, seg);
+  const d = G.fresh('hmittel'); d.name = 'Libelle'; d.wx = G.autoBalance(d, S); assert.equal(G.startProject(S, d), null); S.engineers = 40; S.workers = 60; const m = S.models[0];
+  for (let i = 0; i < 2600 && m.sold < 3; i++) { G.tick(S); S.inbox = []; S.cash = 9e7; if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { const c = D.TESTS[id].cond; G.planTest(S, m, id, c === 'schnee' || c === 'kalt' ? 'frost' : c === 'regen' ? 'kap' : undefined); break; } for (const q of [...S.inquiries]) G.bid(S, q, q.guess * .9); } assert.ok(m.sold >= 3, 'Hubschrauber verkauft ' + m.phase + JSON.stringify(m.tests));
+}
+console.log('OK Hubschrauber');
