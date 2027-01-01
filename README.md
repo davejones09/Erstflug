@@ -20,6 +20,7 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/sim.js` | Spielkern ohne Grafik: Flugwerte, Tests, Werk, Markt, Geld |
 | `js/plane.js` | Baut aus einem Entwurf das 3D-Flugzeug |
 | `js/world.js` | Werk, Zeichensaal, Wetter und Testflüge in 3D |
+| `js/walk.js` | Rundgang zu Fuß |
 | `js/nur.js` | Nurflügler in 3D |
 | `js/heli.js` | Hubschrauber aus dem Entwurf in 3D |
 | `js/motor.js` | Triebwerkssparte: Kreisprozess, Prüfstand, Verkauf |
