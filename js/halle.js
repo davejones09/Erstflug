@@ -70,7 +70,7 @@ export class Halle {
   schritt(dt, tempo, aktiv) {
     const f = tempo >= 10 ? 3.4 : tempo >= 3 ? 1.8 : tempo ? 1 : 0, t = this.t += dt, pool = this.w.pool, ziel = this.ort; this.f = f; if (!aktiv) return;
     this.fahrenFlugzeuge(pool, dt * f, f); this.krane(dt * f); this.motoren(dt * f); this.fuhrpark(dt * Math.max(.0, Math.min(1.6, f))); this.menschen(pool, dt, f, ziel); this.funken(dt);
-    for (const q of this.fz) { const b = q.g.userData.blink; if (b) b.emissiveIntensity = Math.abs(q.v) > .1 ? (t * 2.4 % 1 < .35 ? 9 : .6) : .4; if (q.fahrer && q.g.visible) haltung(q.fahrer, 'sitzen', t, 0, 1, dt); }
+    for (const q of this.fz) { q.g.position.y = Math.abs(q.g.position.z) < 16 ? .11 : .035; const b = q.g.userData.blink; if (b) b.emissiveIntensity = Math.abs(q.v) > .1 ? (t * 2.4 % 1 < .35 ? 9 : .6) : .4; if (q.fahrer && q.g.visible) haltung(q.fahrer, 'sitzen', t, 0, 1, dt); }
   }
   /* Flugzeuge rollen am Schlepper zur nächsten Station */
   fahrenFlugzeuge(pool, dt, f) {
