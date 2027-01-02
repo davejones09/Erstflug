@@ -88,6 +88,27 @@ function heli(k, wetter, seed, sz, T, o) {
 function flieger(k, wetter, seed, name, T, o, init) {
   k = { ...k }; const c = new Zelle(k, wetter, seed, init), f = SZ[name](c, o), B = []; if (o.stoer) c.stoer = o.stoer; for (let i = 0; c.t <= T; i++) { f(); c.schritt(); if (i % RATE === 0) B.push([c.x, c.y, c.z, c.th, c.ph, c.ps, c.v, c.rev ? .55 : c.gas, c.gear, c.boden]); if (c.v < .3 && c.t > 3 && name !== 'start' && T - c.t > 1.5) T = c.t + 1.5; } return { B, ev: c.ev, T: (B.length - 1) * RATE * H };
 }
+// Rollen am Boden: das Bugrad folgt einem Weg, das Hauptfahrwerk läuft in der Spur nach; Nicken und Neigen kommen aus den Federbeinen
+function rollen(k, weg, v, T, o = {}) {
+  const P = [[...weg[0]]]; for (let i = 1; i < weg.length; i++) { const a = weg[i - 1], b = weg[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5)); for (let j = 1; j <= n; j++) P.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); }
+  for (let r = 0; r < (o.rund || 0); r++) for (let i = 1; i < P.length - 1; i++) { P[i][0] = (P[i - 1][0] + P[i][0] * 2 + P[i + 1][0]) / 4; P[i][1] = (P[i - 1][1] + P[i][1] * 2 + P[i + 1][1]) / 4; }
+  const S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const ort = s => { s = clamp(s, 0, S.at(-1)); let i = 0, j = S.length - 1; while (j - i > 1) { const m = (i + j) >> 1; S[m] > s ? j = m : i = m; } const q = (s - S[i]) / (S[j] - S[i] || 1); return [P[i][0] + (P[j][0] - P[i][0]) * q, P[i][1] + (P[j][1] - P[i][1]) * q]; };
+  const B = [], ev = [], wb = k.xn * 1.11, om = k.om * 1.5; let s = wb, m = ort(0), vv = v(0, 0), th = 0, q = 0, ph = 0, p = 0, al = 0, ps = null, g = o.gas ?? 0; const r = zufall(7); let hub = 0;
+  for (let t = 0, i = 0; t <= T; t += H, i++) { const z = v(t, s), a = clamp(z - vv, -2 * H, 1.1 * H) / H; vv = Math.max(0, vv + a * H); al += (a - al) * H * 5; s += vv * H; const n = ort(s), dx = n[0] - m[0], dz = n[1] - m[1], d = Math.hypot(dx, dz) || 1; m = [n[0] - dx / d * wb, n[1] - dz / d * wb]; const w = Math.atan2(-dz, dx), dp = ps == null ? 0 : Math.atan2(Math.sin(w - ps), Math.cos(w - ps)) / H; ps = (ps ?? w) + dp * H; hub += (((r() - .5) * vv * .9) - hub) * H * 9;
+    q += ((al * .0062 - th) * om * om - q * 2 * .3 * om + hub * .1) * H; th += q * H; p += ((vv * dp * .006 - ph) * om * om - p * 2 * .32 * om) * H; ph += p * H; g += ((o.thr ? o.thr(t) : 0) - g) * H / 1.4; const f = k.xn * .11 / wb; if (i % RATE === 0) B.push([m[0] + dx / d * wb * f, k.hc + hub * .02, m[1] + dz / d * wb * f, th, ph, ps, vv, g, 1, 3]); }
+  return { B, ev, T: (B.length - 1) * RATE * H, weg: ort };
+}
+// Kundenübergabe: aus der Halle rollen, Schlüssel übergeben, zur Bahn rollen, abheben. o: { x, tor, halle } = Hallenmitte, Torkante (z), Hallentiefe
+const RZ0 = -150;
+export function uebergabe(d, s, u, wetter, seed, o) {
+  const k = kennwerte(d, s, u), L = k.len, S = [], cg = d.heli ? 0 : k.main + k.xn / 9, vorn = L * .4 - cg, hinten = L * .6 + cg, ende = o.tor + hinten + 3 + L * .18, weg = 22 + L * .12, X = o.x; // ende = Lage des Schwerpunkts auf dem Vorfeld
+  const a = rollen(k, [[X, ende - weg - k.xn * 1.2], [X, ende + k.xn * 3]], () => 2.5, 40, {}); { const ziel = ende - .2; let i = a.B.findIndex(b => b[2] >= ziel - 2.2); if (i < 0) i = a.B.length - 1; const b = rollen(k, [[X, ende - weg - k.xn * 1.2], [X, ende + k.xn * 3]], t => t > i / 60 ? 0 : 2.5, i / 60 + 3.2, {}); for (const q of b.B) q[2] -= RZ0; b.B = b.B.slice(Math.max(0, b.B.length - 13 * 60)); b.T = (b.B.length - 1) / 60; b.art = 'halle'; S.push(b); }
+  const st = S[0].B.at(-1).slice(); st[3] = st[4] = st[6] = 0; S.push({ art: 'hand', T: 8.5, B: Array.from({ length: 511 }, () => st), ev: [['ja', 3.1]] }); const erg = { S, k, steht: [st[0], st[2] + RZ0], vorn, hinten };
+  if (d.heli) { const F = (t, a, b) => clamp((t - a) / (b - a), 0, 1), r = heli(k, wetter, seed, (t, c) => ({ v: t < 8 ? 0 : 42, sanft: .2, z: 0, ps: 0, vy: t < 4 ? 0 : t < 8 ? clamp((k.hc + 3.5 - c.y) * .8, -1, 1.5) : clamp((t - 8) * .9, 0, 5.5), thr: t < 4 ? .1 + .8 * F(t, .3, 3.6) : t < 8 ? .9 : 1 }), 17, {}); for (const b of r.B) { const [x, , z] = b; b[0] = st[0] - z; b[2] = st[2] + x; b[5] -= Math.PI / 2; } r.ev = r.ev.map(e => [e[0], e[1]]); S.push({ art: 'hab', ...r }); }
+  else { const tx = o.bahn, R = Math.max(15, k.xn * 1.9), W = [[tx, RZ0 + R + k.xn * 1.2 + 42], [tx, RZ0 + R]]; for (let i = 1; i <= 10; i++) { const w = i / 10 * Math.PI / 2; W.push([tx + R - Math.cos(w) * R, RZ0 + R - Math.sin(w) * R]); } W.push([tx + R + 160, RZ0]); const r = rollen(k, W, t => t < 3 ? 7.5 : t < 9.5 ? 5.2 : 7, 12.5, { rund: 40, gas: .22, thr: t => t < 9.5 ? .2 : t < 11 ? .32 : .6 }); for (const b of r.B) b[2] -= RZ0; S.push({ art: 'rollen', ...r });
+    const f = film(d, s, u, 'start', wetter, 'ok', seed); S.push(f.S[0]); }
+  return { ...erg, T: S.reduce((a, q) => a + q.T, 0) };
+}
 // Ganzer Film: Liste von Szenen { art, B, ev, T, ort: [x, z, kurs] }
 export function film(d, s, u, test, wetter, result, seed = 1) {
   const k = kennwerte(d, s, u), S = [], add = (art, r, ox, oz, x = {}) => { for (const b of r.B) { b[0] += ox; b[2] += oz; } for (const e of r.ev) if (e[2] != null && ['ab', 'auf', 'stop'].includes(e[0])) e[2] += ox; S.push({ art, ...r, ...x }); }, schlecht = result !== 'ok', st = result === 'flaw' ? .055 : 0;
@@ -104,7 +125,8 @@ export function film(d, s, u, test, wetter, result, seed = 1) {
   const bahn = r => { const e = r.ev.find(q => q[0] === 'ab' || q[0] === 'stop'); return e ? clamp(120 - e[2], -470, 60) : -420; };
   if (result === 'grounded') { const r = anlauf('abbruch', 17, { schwach: 1 }); add('abbruch', r, -400, 0); return { S, k, T: r.T }; }
   if (test === 'abbruch') { const r = anlauf('abbruch', 22, { stoer: 0 }); add('abbruch', r, Math.min(-200, bahn(r)), 0); return { S, k, T: r.T }; }
-  { const r = anlauf('start', 30, { stoer: 0 }), ab = r.ev.find(q => q[0] === 'ab'), n = ab ? Math.min(r.B.length, Math.ceil((ab[1] + (test === 'schau' ? 5 : 7)) * 60)) : 15 * 60; r.B.length = n; r.T = (n - 1) / 60; add('start', r, bahn(r), 0); }
+  { const r = anlauf('start', 30, { stoer: 0 }), ab = r.ev.find(q => q[0] === 'ab'), n = ab ? Math.min(r.B.length, Math.ceil((ab[1] + (test === 'schau' ? 5 : test === 'start' ? 11.5 : 7)) * 60)) : 15 * 60; r.B.length = n; r.T = (n - 1) / 60; add('start', r, bahn(r), 0); }
+  if (test === 'start') return { S, k, T: S[0].T };
   const Vr = Math.min(k.vs * 1.95, k.jet ? 150 : 110), hoch = 150 + k.len * 2.2, fl = (a, n, T, o, i, x, z) => add(a, flieger(k, wetter, seed + S.length, n, T, o, i), x, z);
   if (result === 'crash') { const r = flieger(k, wetter, seed + 1, 'kurve', 8, { seite: .25, stoer: .16 }, { y: hoch, vx: Vr * .8, flap: 0 }); add('not', r, -Vr * 4, -240); for (const b of r.B.slice(150)) b[7] = Math.max(.04, b[7] * (Math.random() > .5 ? .25 : .1)); const q = flieger(k, wetter, seed + 2, 'bauch', 12, {}, { y: k.belly + 24, vx: k.vs * 1.32, vy: -k.vs * .11 }); const e = q.ev.find(a => a[0] === 'auf'); add('bauch', q, -60 - (e ? e[2] : 200), 62); return { S, k, T: S.reduce((a, q) => a + q.T, 0) }; }
   if (test === 'stall') fl('luft', 'abriss', 13, { schlecht }, { y: hoch + 190, vx: k.vs * 1.36 }, -k.vs * 7, -260);

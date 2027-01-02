@@ -16,7 +16,7 @@ const dstr = d => G.dateOf(d).toLocaleDateString('de-DE', { day: 'numeric', mont
 const KEY = 'erstflug.v1', OPT = 'erstflug.opt';
 const COLORS = [['#1f4e79', '#e2582a'], ['#a4281f', '#e9c46a'], ['#2f6b4a', '#f0d58c'], ['#23282c', '#d9a62e'], ['#0f7b83', '#f2efe2'], ['#6b3f78', '#f0b04f']];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }, del(k) { try { localStorage.removeItem(k); } catch { /* egal */ } } };
-const opt = Object.assign({ low: false, sound: true, fx: .8, mus: .45 }, JSON.parse(store.get(OPT) || '{}'));
+const opt = Object.assign({ low: false, sound: true, fx: .8, mus: .45, ueb: 'auftrag' }, JSON.parse(store.get(OPT) || '{}'));
 
 let S = null, tab = 'werk', speed = 0, back = 1, skip = 0, acc = 0, draft = null, sub = 'rumpf', modalQ = [], modalOpen = false, lastHtml = '', down = false, bids = {}, draftStats = null, um = null, rv = null, mapF = 0, ed = null, ev = null;
 const world = new World($('#c'), opt.low);
@@ -76,14 +76,15 @@ function saying(p) {
 }
 function startWalk() { if (walk.on || world.flight) return; if (draft) { draft = null; world.cabOn = world.doorOn = false; world.setWind(false); } open('werk'); world.goto('werk', true); ['#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#walk').innerHTML = `<button class="b" data-a="endwalk">Rundgang beenden</button><div id="wn" hidden></div><div id="wh">${matchMedia('(pointer:coarse)').matches ? 'Links laufen, rechts umsehen' : 'W A S D zum Laufen, Maus ziehen zum Umsehen, Umschalt zum Rennen'}</div><div id="stick" hidden><i></i></div>`; $('#walk').hidden = false; walk.base = null; walk.start(...walk.spot([-40, -28, -14, -2, 12, 24, 36].flatMap(x => [[x, 20], [x, 27], [x, 36]]))); world.view(); setTimeout(() => $('#wh')?.classList.add('out'), 7000); }
 function endWalk() { if (!walk.on) return; walk.stop(); $('#walk').hidden = true; $('#walk').innerHTML = ''; ['#nav', '#panel'].forEach(q => $(q).hidden = false); world.view(); world.goto('werk', true); render(true); }
-function drain() { let stop = false; for (const e of S.inbox) { if (e.stop) { modalQ.push(e); stop = true; } else toast(e.t, e.kind); } S.inbox = []; if (stop) nextModal(); return stop; }
+function drain() { let stop = false; for (const e of S.inbox) { if (e.type === 'uebergabe' && (opt.ueb === 'nie' || (opt.ueb === 'muster' && !e.neu) || !G.model(S, e.mid))) continue; if (e.stop) { modalQ.push(e); stop = true; } else toast(e.t, e.kind); } S.inbox = []; if (stop) nextModal(); return stop; }
 
 /* ---------- Dialoge ---------- */
 function toast(t, k = '') { ton.ui(t.startsWith('Verkauft') ? 'kasse' : t.startsWith('Projekt gestartet') || t.startsWith('Umbausatz in') ? 'stempel' : t.startsWith('Neue Anfrage') ? 'telefon' : k === 'good' ? 'gut' : k === 'bad' ? 'schlecht' : 'hinweis'); const d = document.createElement('div'); d.className = k; d.textContent = t; $('#toasts').append(d); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => d.remove(), 5200); }
 function dialog(html, wide) { modalOpen = true; const m = $('#modal'); m.innerHTML = `<div class="dlg ${wide ? 'w' : ''}" role="dialog" aria-modal="true">${html}</div>`; m.hidden = false; (m.querySelector('.b.p') || m.querySelector('button'))?.focus({ preventScroll: true }); }
 function closeModal(silent) { modalOpen = false; $('#modal').hidden = true; if (!silent) nextModal(); }
 function nextModal() {
-  if (modalOpen || world.flight) return; const e = modalQ.shift(); if (!e) return; endWalk(); if (!['flight', 'bench', 'schau'].includes(e.type)) ton.ui(e.type === 'rollout' ? 'tor' : e.type === 'mile' ? 'meilen' : e.type === 'broke' || e.kind === 'bad' ? 'schlecht' : 'gut');
+  if (modalOpen || world.flight) return; const e = modalQ.shift(); if (!e) return; endWalk(); if (!['flight', 'bench', 'schau', 'uebergabe'].includes(e.type)) ton.ui(e.type === 'rollout' ? 'tor' : e.type === 'mile' ? 'meilen' : e.type === 'broke' || e.kind === 'bad' ? 'schlecht' : 'gut');
+  if (e.type === 'uebergabe') return handover(e);
   if (e.type === 'flight') return flight(e);
   if (e.type === 'broke') return broke();
   if (e.type === 'bench') return benchFilm(e);
@@ -100,11 +101,19 @@ function flight(e) {
     dialog(`<h2>${h}</h2><p>${esc(e.text)}</p><div class="acts"><button class="b p" data-a="close">Weiter</button></div>`);
   });
 }
+// Airlines und Firmen bekommen ihre eigenen Farben, Flugschulen und Privatleute nehmen die Hausfarben
+const KLIV = [['#1d5c4f', '#e9b949'], ['#8c1f2f', '#e8ddc4'], ['#24508f', '#f0c33c'], ['#d2691e', '#26323d'], ['#4b2e6b', '#8fd0c4'], ['#0e6e8c', '#f27b53'], ['#1f2b38', '#d94f3d'], ['#2e7d4f', '#f4f1e4']];
+const kliv = e => ['privat', 'schule', 'staat'].includes(e.seg) ? {} : { ...(([color, color2]) => ({ color, color2 }))(KLIV[[...e.cust].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % KLIV.length]), name: e.cust };
+function handover(e) {
+  const m = G.model(S, e.mid); if (!m) return nextModal(); ['#top', '#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#toasts').innerHTML = '';
+  $('#film').innerHTML = `<div class="t"><h2>Übergabe: ${esc(m.name)}</h2><div class="row">${opt.ueb === 'auftrag' ? '<button class="b" data-a="ueb:muster">Nur bei neuen Mustern</button>' : ''}<button class="b" data-a="skipfilm">Überspringen</button></div></div><div class="u"><span>${esc(e.cust)}${e.qty > 1 ? `, erstes von ${e.qty} Flugzeugen` : ''}</span><b id="hud"></b></div>`; $('#film').hidden = false;
+  world.startHandover(m, liv(), { cust: e.cust, seg: e.seg, liv: kliv(e) }, () => { $('#film').hidden = true; ['#top', '#nav', '#panel'].forEach(q => $(q).hidden = false); open('werk'); world.setWeather(G.weather(S)); world.sync(S, liv()); nextModal(); });
+}
 function benchFilm(e) {
   const x = M.engine(S, e.id); ['#top', '#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#toasts').innerHTML = ''; $('#film').innerHTML = `<div class="t"><h2>${D.BENCH[e.test].name}: ${esc(x.name)}</h2><button class="b" data-a="skipfilm">Überspringen</button></div><div class="u"><span>Prüfstand. ${D.BENCH[e.test].text}</span><b id="hud"></b></div>`; $('#film').hidden = false; ev = x.id; ed = null;
   world.startBench(x.d, x.e, liv(), e.test, e.result, () => { $('#film').hidden = true; ['#top', '#nav', '#panel'].forEach(q => $(q).hidden = false); open('motoren'); dialog(`<h2>${e.result === 'ok' ? 'Bestanden' : 'Triebwerksschaden'}</h2><p>${esc(e.text)}</p><div class="acts"><button class="b p" data-a="close">Weiter</button></div>`); });
 }
-function filmHud() { const f = world.flight, h = $('#hud'); if (!f || !h) return; if (f.ground || f.bench) { h.textContent = f.hud || ''; return; } h.textContent = `${n0(f.spd * 3.6)} km/h · ${n0(f.hoch || 0)} m`; }
+function filmHud() { const f = world.flight, h = $('#hud'); if (!f || !h) return; if (f.art === 'halle' || f.art === 'hand') { h.textContent = ''; return; } if (f.ground || f.bench) { h.textContent = f.hud || ''; return; } h.textContent = `${n0(f.spd * 3.6)} km/h · ${n0(f.hoch || 0)} m`; }
 function broke() {
   const r = S.rescues, ms = S.models.filter(m => m.phase === 'serie' && !m.retired);
   dialog(`<h2>Das Geld ist aus</h2><p>Dein Konto steht seit 45 Tagen im Minus (${kr(S.cash)}). So kann es weitergehen:</p>
@@ -287,7 +296,7 @@ const P = {
     <h3>Team</h3>${staff('engineers', 'Ingenieure', S.engineers, G.wageEng(S), 'Konstruktion und Forschung.')}${staff('workers', 'Arbeiter', S.workers, G.wageWork(S), 'Prototypen und Serie.')}
     <div class="f"><div class="l">Testpilot</div>${D.PILOTS.map((p, i) => `<button class="card" data-a="pilot:${i}" aria-pressed="${S.pilot === i}"><b>${p.name}</b><span class="sm">${p.text}. ${kr(p.wage * D.LOCATIONS[S.loc].wage)} im Monat</span></button>`).join('')}</div>
     <h3>Kredit</h3><p>${S.loan ? `Du schuldest der Bank ${kr(S.loan)} zu 0,8 % im Monat.` : 'Du hast keine Schulden.'} Der Rahmen liegt bei ${kr(G.loanMax(S))}.</p><div class="row"><button class="b s" data-a="loan:25000" ${S.loan >= G.loanMax(S) ? 'disabled' : ''}>25.000 Kr leihen</button><button class="b s" data-a="loan:-25000" ${S.loan ? '' : 'disabled'}>25.000 Kr tilgen</button></div>
-    <h3>Spiel</h3><div class="f"><div class="l">Grafik</div>${seg('gfx', [[0, 'Schön'], [1, 'Schnell']], opt.low ? 1 : 0)}</div><div class="f"><div class="l">Ton</div>${seg('snd', [[1, 'An'], [0, 'Aus']], opt.sound ? 1 : 0)}</div>${opt.sound ? [['fx', 'Geräusche'], ['mus', 'Musik']].map(([k, t]) => `<div class="f"><label class="l" for="t-${k}">${t}<output id="to-${k}">${pc(opt[k])}</output></label><input type="range" id="t-${k}" data-ton="${k}" min="0" max="1" step=".05" value="${opt[k]}"></div>`).join('') : ''}<div class="row"><button class="b s" data-a="export">Spielstand als Datei</button><button class="b s" data-a="import">Datei laden</button><button class="b s" data-a="newgame">Neues Spiel</button></div><p class="sm">Gespeichert wird automatisch in diesem Browser. Mit der Datei nimmst du dein Spiel auf ein anderes Gerät mit.</p>`;
+    <h3>Spiel</h3><div class="f"><div class="l">Grafik</div>${seg('gfx', [[0, 'Schön'], [1, 'Schnell']], opt.low ? 1 : 0)}</div><div class="f"><div class="l">Kundenübergabe zeigen</div>${seg('ueb', [['auftrag', 'Jeder Auftrag'], ['muster', 'Neue Muster'], ['nie', 'Nie']], opt.ueb)}</div><div class="f"><div class="l">Ton</div>${seg('snd', [[1, 'An'], [0, 'Aus']], opt.sound ? 1 : 0)}</div>${opt.sound ? [['fx', 'Geräusche'], ['mus', 'Musik']].map(([k, t]) => `<div class="f"><label class="l" for="t-${k}">${t}<output id="to-${k}">${pc(opt[k])}</output></label><input type="range" id="t-${k}" data-ton="${k}" min="0" max="1" step=".05" value="${opt[k]}"></div>`).join('') : ''}<div class="row"><button class="b s" data-a="export">Spielstand als Datei</button><button class="b s" data-a="import">Datei laden</button><button class="b s" data-a="newgame">Neues Spiel</button></div><p class="sm">Gespeichert wird automatisch in diesem Browser. Mit der Datei nimmst du dein Spiel auf ein anderes Gerät mit.</p>`;
   },
 };
 const mat = g => `<div class="f"><div class="l">Material ${D.MAT_GROUPS[g]}</div><div class="opts">${Object.entries(D.MATERIALS).map(([k, m]) => { const no = m.needs && !G.has(S, m.needs); return `<button data-a="mat:${g}:${k}" aria-pressed="${draft.mats[g] === k}" ${no ? 'disabled' : ''}>${m.name}${no ? '<small>Forschung</small>' : ''}</button>`; }).join('')}</div><span class="sm">${D.MATERIALS[draft.mats[g]].text}</span></div>`;
@@ -343,7 +352,7 @@ function refreshDraft(geo = true) {
 /* ---------- Aktionen ---------- */
 const A = {
   tab: t => open(t), speed: v => setSpeed(+v), skip: () => { skip = 1; top(); }, close: () => closeModal(), endguide: () => { S.guide = 8; guide(); },
-  skipfilm: () => world.endFlight(), sub: v => { sub = v; render(true); refreshDraft(false); },
+  skipfilm: () => world.endFlight(), ueb: v => { opt.ueb = v; store.set(OPT, JSON.stringify(opt)); if (world.flight) { world.endFlight(); toast('Übergaben siehst du jetzt nur bei neuen Mustern. Ändern kannst du das unter Firma.'); } else render(true); }, sub: v => { sub = v; render(true); refreshDraft(false); },
   new: k => { draft = G.fresh(k); if (k === 'linie') draft.mats.fluegel = 'stahl'; draft.wx = G.autoBalance(draft, S); sub = 'rumpf'; render(true); refreshDraft(); setTimeout(() => world.goto('design', true), 40); },
   form: t => { fw.vor = null; if (world.cabOn) { world.cabOn = false; world.dp?.userData.cabin(false); } ['#nav', '#panel', '#guide'].forEach(q => $(q).hidden = true); $('#fw').hidden = false; fw.open(draft, t); },
   formweg: t => dialog(`<h2>Grundform wiederherstellen?</h2><p>Deine eigene Form geht dabei verloren.</p><div class="row"><button class="b p" data-a="formweg2:${t}">Wiederherstellen</button><button class="b" data-a="close">Behalten</button></div>`),
