@@ -414,3 +414,29 @@ Object.assign(PROFILES, {
 SEGMENTS.taxi = { name: 'Stadtflug-Betreiber', plural: 'Stadtflug-Betreiber', perYear: 8, runway: [60, 400], qty: [2, 9], from: 2022, heli: 1 };
 NAMES.taxi = ['Dachlinie Brückstadt', 'Skyhop Valdez', 'Metroflug Ostmark', 'Libellenflug', 'Perlen Shuttle'];
 for (const r of RIVALS) r.pow.taxi = { volanta: .5, aerion: .35 }[r.id] ?? .2;
+
+/* ---------- Wasserflugzeuge ---------- */
+export const WASSER = {
+  schwimmer: { name: 'Schwimmer', needs: 'schwimmer', text: 'Zwei Schwimmer statt Rädern. Passt an kleine Flugzeuge bis 9 t, bremst aber im Flug.' },
+  boot: { name: 'Flugboot', needs: 'flugboot', text: 'Der Rumpf selbst ist das Boot. Braucht hohe Flügel und Motoren weit über dem Wasser.' },
+};
+RESEARCH.schwimmer = { branch: 'Aerodynamik', name: 'Schwimmer', effort: 320, cost: 15000, text: 'Flugzeuge mit Schwimmern starten und landen auf Seen. Dort, wo es keine Landebahn gibt.' };
+RESEARCH.flugboot = { branch: 'Aerodynamik', name: 'Flugboote', effort: 900, cost: 55000, needs: ['schwimmer', 'ganzmetall'], from: 1951, text: 'Bootsrumpf mit Stufe und Stützschwimmern: große Wasserflugzeuge und Amphibien.' };
+BUILDINGS.hafen = { name: 'Wasserplatz', cost: 48000, days: 40, upkeep: 500, text: 'Rampe, Steg und Werkstatt am See hinter der Startbahn. Nötig für alle Wasserflugzeuge.' };
+Object.assign(SEGMENTS, {
+  busch: { name: 'Buschflieger', plural: 'Buschflieger', perYear: 7, runway: [450, 1500], qty: [1, 3], wasser: 1 },
+  insel: { name: 'Inselfluglinie', plural: 'Inselfluglinien', perYear: 4.5, runway: [700, 2200], qty: [1, 4], from: 1951, wasser: 1 },
+});
+Object.assign(NAMES, { busch: ['Seenflug Halvik', 'Fischereidienst Nordwacht', 'Wildnisflug Karavan', 'Goldsucher AG', 'Jagdhütte Silbersee', 'Postboot Merle'], insel: ['Inselflug Amsel', 'Lagunenlinie', 'Küstenflug Coral', 'Archipel Airways', 'Hafenlinie Hallig'] });
+for (const r of RIVALS) Object.assign(r.pow, { busch: { kestrel: .3, borealis: .46 }[r.id] ?? .2, insel: { volanta: .46, borealis: .4 }[r.id] ?? .2 });
+TESTS.seegang = { name: 'Wellengang', cond: 'trocken', days: 2, see: 1, text: 'Start und Landung bei hohen Wellen' };
+Object.assign(FLAWS, { stampfen: { name: 'Stampft beim Start über die Wellen', test: 'seegang', fix: 60 }, gischt: { name: 'Gischt schlägt in die Propeller', test: 'seegang', fix: 50 }, leck: { name: 'Nähte unter der Wasserlinie sind undicht', test: 'seegang', fix: 40 } });
+Object.assign(PROFILES, {
+  busch: { see: 1, name: 'Buschflugzeug', req: ['schwimmer'], text: 'Hochdecker auf Schwimmern. Bringt Post, Fischer und Werkzeug an Seen ohne Straße.', goal: { seats: 6, range: 800, runway: 900, price: 70000 },
+    d: { wasser: 'schwimmer', seats: 6, len: 9.8, dia: 1.45, nose: .35, tail: .5, span: 15, chord: 2, sweep: 0, wingPos: 'hoch', wx: .33, tailType: 'std', engCount: 1, engine: 'r9', fuel: 420, cargo: 200, cockpit: 1, comfort: 0, door: 1, mats: { rumpf: 'stahl', fluegel: 'stahl', leitwerk: 'holz' } } },
+  boot: { see: 1, name: 'Flugboot', req: ['flugboot'], text: 'Linienflugzeug für Inseln. Der Hafen ist der Flughafen, eine Landebahn braucht niemand.', goal: { seats: 18, range: 900, runway: 1400, price: 170000 },
+    d: { wasser: 'boot', seats: 18, len: 17.4, dia: 2.35, nose: .5, tail: .6, span: 25.5, chord: 2.6, sweep: 0, wingPos: 'hoch', wx: .38, tailType: 'std', engCount: 2, engine: 'r9', fuel: 1300, cargo: 200, cockpit: 1, comfort: 1, door: 1, win: 'rund' } },
+  loesch: { see: 1, name: 'Löschflugzeug', req: ['flugboot', 'turboprop', 'fahrwerk'], text: 'Amphibium mit Platz für fünf Tonnen Löschwasser. Forstbehörden suchen es ab 1961 per Ausschreibung.', goal: { seats: 0, range: 1100, runway: 1500, price: 1100000 },
+    d: { wasser: 'boot', amph: true, seats: 0, len: 19.6, dia: 2.7, nose: .5, tail: .6, span: 28.5, chord: 3.3, sweep: 0, wingPos: 'hoch', wx: .38, tailType: 'T', engCount: 2, engine: 't20', fuel: 3200, cargo: 5000, cockpit: 1, comfort: 0, door: 2, retract: true, win: 'rund' } },
+});
+TENDERS.loesch = { name: 'Löschflugzeug der Forstbehörde', prof: 'loesch', wasser: 'boot', from: 1961, qty: [3, 9], days: 900, need: { runway: 1.12, range: .7, cargo: .85 }, text: 'Nach einem schlimmen Waldbrandsommer soll Wasser direkt aus den Seen auf das Feuer.' };

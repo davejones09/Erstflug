@@ -105,9 +105,10 @@ export class Ton {
       if (f.test === 'evak' && f.t > 1.5 && f.t < 14 && t > (u.kn || 0)) { this.zisch(this.ort(.1, .6, .2), t, .55, .2, 900, .9, { an: .2, f2: 380 }); u.kn = t + .42; } return; }
     const boden = f.boden, sp = f.spd || 0, bauch = f.art === 'bauch'; for (const [e, , a] of f.ping || []) {
       if (e === 'rad') for (const q of [0, .05]) { const v = nah * clamp(.45 + (a || 0) * .35, .4, 1.1); this.zisch(this.ort(x, v, 0), t + q, .24, .5, 2100, 3, { f2: 1300 }); this.zisch(this.ort(x, v, 0), t + q, .28, .6, 170, .8); }
+      if (e === 'platsch') { const v = nah * clamp(.5 + (a || 0) * .25, .5, 1); this.zisch(this.ort(x, v, 0), t, 1.5, .6, 900, .7, { an: .03, f2: 2600 }); this.zisch(this.ort(x, v, 0), t, .5, .7, 190, .8); }
       if (e === 'ja') { this.klatschen(t, 4.8, .2, this.um); this.ui('meilen'); } if (e === 'auf' && bauch) this.ui('krach'); if (e === 'abriss') for (let q = 0; q < 5; q++) this.note(this.ort(x, .5, 0), 2350, t + q * .14, .1, .12, { typ: 'square', kurve: 'halt' }); if (e === 'stop') this.zisch(this.ort(x, nah, 0), t + .3, 2.6, .2, 2600, 2, { an: .3, f2: 1500 }); }
     this.schleife('zug', f.art === 'halle' && sp > .1 ? .1 * nah : 0, this.buf('k4', c => kolben(c, 4, 2350, 2)), 'lowpass', 600);
-    this.schleife('roll', boden && sp > 2 ? Math.min(.5, sp / 90) * nah * (bauch ? 2.4 : 1) : 0, this.rosa(), 'lowpass', (bauch ? 700 : 190) + sp * 3); this.schleife('fahrt', !boden ? Math.min(.16, sp / 500) * nah : 0, this.rosa(), 'bandpass', 700 + sp * 4);
+    this.schleife('roll', boden && sp > 2 ? Math.min(.5, sp / 90) * nah * (bauch ? 2.4 : f.see ? 1.5 : 1) : 0, this.rosa(), 'lowpass', (bauch ? 700 : f.see ? 1100 : 190) + sp * (f.see ? 22 : 3)); this.schleife('fahrt', !boden ? Math.min(.16, sp / 500) * nah : 0, this.rosa(), 'bandpass', 700 + sp * 4);
 if (f.art === 'vorbei' && !u.kl && f.ts > 4.6) { u.kl = 1; this.klatschen(t + .5, 5, .16); } if (f.art === 'not' && !u.still && f.ts > 3) { u.still = 1; this.zisch(this.um, t, 5, .14, 500, 1.5, { an: 3, f2: 1500 }); }
   }
   // Dauergeräusch mit Ziel-Lautstärke, entsteht erst beim ersten Bedarf

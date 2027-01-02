@@ -1,6 +1,6 @@
 // Live-Karte: deine ausgelieferten Flugzeuge unterwegs. Alles fiktiv, gezeichnet auf einer 2D-Fläche.
 import { CITIES, LOCATIONS, SITES } from './data.js';
-import { runwayAt, cityDist, model } from './sim.js';
+import { bahnBedarf, runwayAt, cityDist, model } from './sim.js';
 
 const LAND = [
   [[398, 20], [470, 30], [560, 42], [640, 50], [735, 48], [760, 90], [715, 120], [720, 170], [810, 175], [905, 205], [950, 270], [925, 340], [915, 450], [850, 480], [800, 505], [765, 455], [745, 385], [690, 370], [655, 400], [635, 470], [600, 515], [545, 500], [500, 520], [455, 515], [430, 465], [445, 400], [415, 360], [428, 310], [372, 262], [368, 215], [415, 190], [395, 140], [372, 90]],
@@ -11,7 +11,7 @@ export class WorldMap {
   constructor(cv) { this.cv = cv; this.pl = []; this.T = 0; this.pick = null; this.onPick = null; cv.addEventListener('pointerdown', e => { const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = -1, d = 30; CITIES.forEach((c, i) => { const [a, q] = this.to(c[1], c[2]), r = Math.hypot(a - x, q - y); if (r < d) { d = r; best = i; } }); this.pick = best < 0 ? null : best; this.onPick?.(); }); }
   to(x, y) { return [this.ox + x * this.k, this.oy + y * this.k]; }
   layout(r, top, bottom) { const w = innerWidth, h = innerHeight, q = Math.min(devicePixelRatio || 1, 2); if (this.cv.width !== Math.round(w * q) || this.cv.height !== Math.round(h * q)) { this.cv.width = Math.round(w * q); this.cv.height = Math.round(h * q); } this.q = q; const aw = w - r, ah = h - top - bottom; this.k = Math.min(aw / 1040, ah / 610); this.ox = (aw - 1040 * this.k) / 2; this.oy = top + (ah - 610 * this.k) / 2; }
-  ok(S, m, i) { return runwayAt(S, i) >= m.s.runway; }
+  ok(S, m, i) { return runwayAt(S, i) >= bahnBedarf(m); }
   route(S, p) { const m = model(S, p.m); if (!m) return null; const o = []; CITIES.forEach((_, i) => { if (i !== p.at && this.ok(S, m, i) && cityDist(p.at, i) <= m.s.range * .85) o.push(i); }); return o.length ? o[Math.floor(Math.random() * o.length)] : null; }
   draw(S, filter, dt, speed) {
     const c = this.cv.getContext('2d'), k = this.k; c.setTransform(this.q, 0, 0, this.q, 0, 0); c.fillStyle = '#c9dbe0'; c.fillRect(0, 0, innerWidth, innerHeight); c.lineJoin = 'round';
