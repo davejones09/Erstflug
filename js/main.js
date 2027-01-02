@@ -48,7 +48,7 @@ function loop() {
   if (S && !S.over && !modalOpen && !world.flight && (speed || skip)) {
     acc += dt * D.DAYS_PER_SEC * (skip ? 90 : speed); let g = 0;
     while (acc >= 1 && g++ < 8) { acc -= 1; G.tick(S); if (skip && (S.inbox.length || ++skip > 200)) { skip = 0; setSpeed(back); acc = 0; } if (drain()) { acc = 0; break; } }
-    if (g && !world.flight) { world.setWeather(G.weather(S)); world.sync(S, liv()); } // sonst wird aus dem Nachtflug wieder Tag
+    if (g && !world.flight) { world.sprung = !!skip || g > 3; world.setWeather(G.weather(S)); world.sync(S, liv()); } // sonst wird aus dem Nachtflug wieder Tag
   }
   if (now - (loop.r || 0) > 400) { loop.r = now; if (S && !world.flight) { top(); render(); guide(); } }
   if (now - (loop.s || 0) > 15000) { loop.s = now; save(); }

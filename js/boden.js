@@ -33,8 +33,8 @@ function einbau(m, U, art, tief) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor=mix(roughnessFactor,${art === 0 ? '.62' : '.3'},gFe);roughnessFactor=mix(roughnessFactor,mix(.035,.3,min(1.,gWi*1.5)),gPf);roughnessFactor=mix(roughnessFactor,.82,gSn);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec2 g=vW.xz;float fern=length(cameraPosition-vW);vec3 nw=vec3(0.,1.,0.);float e=.06;float h0=texture2D(nz,g*.37).a;vec2 dh=vec2(texture2D(nz,(g+vec2(e,0.))*.37).a-h0,texture2D(nz,(g+vec2(0.,e))*.37).a-h0);float nah=smoothstep(90.,8.,fern);
-  nw.xz-=dh*mix(mix(${art === 0 ? '.35,.3' : art === 3 ? '.12,.12' : '.26,.14'},gFe),.7,gSn)*(1.-gPf)*nah;
+{ vec2 g=vW.xz;float fern=length(cameraPosition-vW);vec3 nw=vec3(0.,1.,0.);float fq=gSn>.4?.37:1.9,e=.022/fq;float h0=texture2D(nz,g*fq).a;vec2 dh=vec2(texture2D(nz,(g+vec2(e,0.))*fq).a-h0,texture2D(nz,(g+vec2(0.,e))*fq).a-h0);float nah=smoothstep(mix(22.,90.,step(.4,gSn)),2.,fern);
+  nw.xz-=dh*mix(mix(${art === 0 ? '.35,.3' : art === 3 ? '.03,.03' : '.2,.1'},gFe),.7,gSn)*(1.-gPf)*nah;
   if(gFe>.01){vec2 rr=(ringe(g,1.7)+ringe(g+3.7,2.9)*.7)*regen*smoothstep(70.,6.,fern);nw.xz+=rr*mix(.1,.3,gPf);
     if(gWi>.02){vec3 st=strahl(g);vec2 d=normalize(st.yz+1e-5);float w=texture2D(nz,vec2(dot(g,d)*.14-uT*2.2,dot(g,vec2(-d.y,d.x))*.35)).g-.5;float w2=texture2D(nz,vec2(dot(g,d)*.31-uT*3.1,dot(g,vec2(-d.y,d.x))*.2)).a-.5;nw.xz+=d*(w+w2)*min(1.,gWi*2.)*.55*gFe;}}
   normal=normalize((viewMatrix*vec4(normalize(nw),0.)).xyz);}`)
