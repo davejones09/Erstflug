@@ -6,6 +6,7 @@ import { buildWing } from './nur.js';
 import { nase, scheiben } from './nase.js';
 import { deckfarbe, kennPlatz, malRumpf, malZeichen, flossenBild, farben, hell, kannLack } from './lack.js';
 import { kurve, abnehmen, passen, querschnitt, rumpfForm, fluegelForm, heckForm, formArt, fluegelArt } from './kurve.js';
+import { ARTEN, bereiche, stellen, ausschneiden, klappen } from './klappen.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
@@ -203,7 +204,7 @@ function skin(kind, color, primed, tipCol, lines = 1) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), l = look[kind], own = color && color !== l.base;
   g.fillStyle = primed ? PRIMER : color || l.base; g.fillRect(0, 0, 512, 256); if (!primed) TARN(g, 512, 256, color, 11); if (tipCol && !primed) { g.fillStyle = tipCol; g.fillRect(452, 0, 60, 256); }
   g.strokeStyle = kind === 'holz' ? 'rgba(110,90,45,.2)' : 'rgba(40,55,65,.16)'; g.lineWidth = 1.5; for (let x = kind === 'holz' ? 20 : 42; x < 512; x += kind === 'holz' ? 20 : 42) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
-  g.strokeStyle = 'rgba(18,28,36,.6)'; g.lineWidth = 2.5; if (lines) for (const y of [36, 220]) { const e = y < 128 ? 0 : 256; g.beginPath(); g.moveTo(40, e); g.lineTo(40, y); g.lineTo(486, y); g.lineTo(486, e); g.moveTo(268, y); g.lineTo(268, e); g.stroke(); }
+  g.strokeStyle = 'rgba(18,28,36,.6)'; g.lineWidth = 2.5; if (lines?.P) { const Y = x => Math.acos((x - .5) / .5) / Math.PI * 128, R = (a, b, x) => { for (const k of [1, -1]) { const y = k > 0 ? Y(x) : 256 - Y(x), e = k > 0 ? 0 : 256; g.beginPath(); g.moveTo(a * 512, e); g.lineTo(a * 512, y); g.lineTo(b * 512, y); g.lineTo(b * 512, e); g.stroke(); } }; for (const [a, b] of lines.P) R(a, b, lines.xh); if (lines.P.length) R(lines.P.at(-1)[1] + .015, .95, .78); } else if (lines) for (const y of [36, 220]) { const e = y < 128 ? 0 : 256; g.beginPath(); g.moveTo(40, e); g.lineTo(40, y); g.lineTo(486, y); g.lineTo(486, e); g.moveTo(268, y); g.lineTo(268, e); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
   return new THREE.MeshStandardMaterial({ map: t, roughness: primed ? .75 : own ? .42 : l.rough, metalness: primed ? .05 : own ? .05 : l.metal, side: THREE.DoubleSide });
 }
@@ -219,7 +220,7 @@ function surface(st, sym) { // st: {p: Vorderkante, c: Tiefe, n: Dickenrichtung,
 }
 // Spannweitenstationen mit runder Spitze; fn(q) liefert {p, c, n, t} für die unverrundete Fläche
 const QS = [0, .03, .06, .09, .12, .18, .25, .32, .4, .48, .55, .63, .7, .76, .82, .865, .9, .925, .945, .96, .972, .982, .99, .996, 1];
-const rounded = (fn, r = .07) => QS.map(q => { const s = fn(q), e = clamp((q - 1 + r) / r, 0, 1), k = Math.max(.1, Math.sqrt(1 - e * e * .99)); return { ...s, u: q, p: s.p.clone().add(V(-s.c * (1 - k) * .42, 0, 0)), c: s.c * k, t: s.t * (1 - .35 * e) }; });
+const rounded = (fn, r = .07, Q = QS) => Q.map(q => { const s = fn(q), e = clamp((q - 1 + r) / r, 0, 1), k = Math.max(.1, Math.sqrt(1 - e * e * .99)); return { ...s, u: q, p: s.p.clone().add(V(-s.c * (1 - k) * .42, 0, 0)), c: s.c * k, t: s.t * (1 - .35 * e) }; });
 // Körper aus elliptischen Ringen [x, y, Höhe, Breite]
 let MLOFT = 44;
 function loft(rings, col, o = {}) {
@@ -280,11 +281,12 @@ export function buildPlane(d, liv = {}) {
   F.lod = !!liv.lod; MLOFT = liv.lod ? 24 : 44; const fg = fuselage(F), total = fg.index.count, painted = paint(d, liv, false, F); let primed = null; parts.skin = mesh(fg, painted);
 
   // Flügel
-  const { half, sw, xw, cm, root0, tipK, wy, delta, rootD, fix, leX, wzY, neig } = fluegelMass(d, F);
-  const wingM = skin(d.mats.fluegel, liv.base || null, false, rolle(d.lack?.spitzen ?? 1, liv.color)), wingP = skin(d.mats.fluegel, null, true), wm = [];
+  const WM = fluegelMass(d, F), { half, sw, xw, cm, root0, tipK, wy, delta, rootD, fix, leX, wzY, neig } = WM, kArt = d.klappen || liv.klappen || 'einfach', kP = delta ? [] : bereiche(WM, F, !small && L > 16), kX = ARTEN[kArt].xh, kl = [], kLin = { P: kP, xh: kX };
+  const wingM = skin(d.mats.fluegel, liv.base || null, false, rolle(d.lack?.spitzen ?? 1, liv.color), kLin), wingP = skin(d.mats.fluegel, null, true, null, kLin), wm = [];
   const clear = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: .2, emissive: c, emissiveIntensity: r });
   for (const z of [1, -1]) {
-    const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wzY(half * q), z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, Math.cos(neig(q)), -z * Math.sin(neig(q))), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
+    const stat = Q => rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wzY(half * q), z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, Math.cos(neig(q)), -z * Math.sin(neig(q))), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; }, .07, Q), wst = stat(stellen(QS, kP)), w = mesh(ausschneiden(surface(wst), wst, AF, kP, kX), wingM); parts.wings.add(w); wm.push(w);
+    if (kP.length) { const k = klappen(stat, QS, kP, kArt, z, mesh, wingM, !small && L > 16 ? std('spoil', { color: 0xc3c9cb, roughness: .5, metalness: .2, side: THREE.DoubleSide }) : null, !small && L > 16 && kArt !== 'einfach'); kl.push(k); for (const o of k.teile) { parts.wings.add(o); wm.push(o); } for (const o of k.stoer) parts.wings.add(o); }
     const tip = V(leX(1) - root0 * (delta ? .03 : tipK * .35), wzY(half), z * half);
     if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: rolle(d.lack?.spitzen ?? 1, liv.color), side: THREE.DoubleSide, roughness: .4 }))); }
     const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 1.6)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
@@ -422,6 +424,8 @@ export function buildPlane(d, liv = {}) {
     jet, doorAt: { x: -(F.door[0] + F.door[1]) / 2 + L * .4, y: F.door[2], z: F.pt(F.at((F.door[0] + F.door[1]) / 2), F.v((F.door[0] + F.door[1]) / 2, F.door[2]) * Math.PI * 2)[1] },
     // Flügel nach oben biegen (Biegetest), a = Auslenkung der Spitze in Metern
     bend(a) { const y = z => a * (Math.max(0, Math.abs(z) - R) / (half - R)) ** 2; for (const o of wm) { const p = o.geometry.attributes.position, b = o.userData.p0 ??= p.array.slice(); for (let i = 0; i < p.count; i++) p.setY(i, b[i * 3 + 1] + y(b[i * 3 + 2])); p.needsUpdate = true; } for (const g of [parts.engines, parts.wings]) for (const o of g.children) if (!wm.includes(o)) { o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + y(o.position.z); } },
+    // q: 0 eingefahren .. 1 Landestellung, t: Störklappen
+    klappen(q, t = 0) { if (q === this.kq && t === this.kt) return; this.kq = q; this.kt = t; for (const k of kl) k.stellen(q, t); }, hatKlappen: kP.length > 0,
     gearUp(on) { if (d.retract) parts.gear.visible = !on; },
     // q = 1 ausgefahren .. 0 eingefahren
     gearQ(q) { parts.gear.visible = q > .04; parts.gear.scale.y = Math.max(.04, q); parts.gear.position.y = (1 - q) * Math.min(0, wy) * .6; },

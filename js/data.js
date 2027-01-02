@@ -48,6 +48,12 @@ export const COCKPIT = [
   { name: 'Instrumente', mass: 38, cost: 1900, text: 'Nötig für Nacht, Regen und Schnee' },
   { name: 'Funknavigation', mass: 62, cost: 5200, needs: 'funknav', text: 'Airlines zahlen dafür mehr' },
 ];
+// Landeklappen: auf = mehr Auftrieb, m = Flügelgewicht, k = Kr je m² Flügel, h = Arbeitsstunden
+export const KLAPPEN = {
+  einfach: { name: 'Einfache Klappen', auf: 0, m: 1, k: 0, h: 0, text: 'Leicht, billig und robust. Reicht für kleine Flugzeuge.' },
+  spalt: { name: 'Spaltklappen', needs: 'klappen', auf: .38, m: 1.03, k: 30, h: 2, text: 'Luft strömt durch den Spalt und hält den Auftrieb. Kürzere Landebahn, etwas mehr Gewicht.' },
+  doppel: { name: 'Doppelspaltklappen', needs: 'doppelspalt', auf: .66, m: 1.08, k: 150, h: 8, text: 'Fahren weit nach hinten und in zwei Stufen nach unten. Beste Wirkung, aber schwer und teuer.' },
+};
 export const COMFORT = ['Spartanisch', 'Standard', 'Komfort'];
 // Ladetore: f = Wert für Frachtkunden, from = Jahr, ab dem es das gibt
 export const CARGO = [
@@ -63,7 +69,8 @@ export const RESEARCH = {
   ganzmetall: { branch: 'Materialien', name: 'Ganzmetallbau', effort: 420, cost: 22000, text: 'Schaltet Aluminium frei.' },
   korrosion: { branch: 'Materialien', name: 'Korrosionsschutz', effort: 380, cost: 18000, needs: 'ganzmetall', text: 'Alle Flugzeuge halten 20 % länger.' },
   lehrenbau: { branch: 'Materialien', name: 'Lehrenbau', effort: 450, cost: 24000, text: 'Montage braucht 15 % weniger Arbeit.' },
-  klappen: { branch: 'Aerodynamik', name: 'Spaltklappen', effort: 360, cost: 16000, text: 'Mehr Auftrieb, deutlich kürzere Landebahn.' },
+  klappen: { branch: 'Aerodynamik', name: 'Spaltklappen', effort: 360, cost: 16000, text: 'Mehr Auftrieb, deutlich kürzere Landebahn. Danach im Entwurf unter Flügel wählbar.' },
+  doppelspalt: { branch: 'Aerodynamik', name: 'Doppelspaltklappen', effort: 2800, cost: 260000, needs: ['klappen', 'pfeil'], from: 1960, text: 'Zweiteilige Klappen für schwere Jets auf kurzen Bahnen.' },
   laminar: { branch: 'Aerodynamik', name: 'Glatte Profile', effort: 520, cost: 28000, text: '8 % weniger Luftwiderstand.' },
   winglets: { branch: 'Aerodynamik', name: 'Flügelendscheiben', effort: 480, cost: 26000, needs: 'laminar', text: 'Schaltet Winglets frei: mehr Reichweite.' },
   fahrwerk: { branch: 'Antrieb und Technik', name: 'Einziehfahrwerk', effort: 400, cost: 20000, text: 'Schneller, aber schwerer und teurer.' },

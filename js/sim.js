@@ -59,6 +59,8 @@ function heliStats(d, S) {
   if (multi && !el) block.push('Ein Lufttaxi braucht Elektromotoren'); if (ratio >= 1.02 && hover < 500) warns.push({ id: 'power', t: 'Schwebt nur knapp über dem Meeresspiegel' }); if (load > 1) warns.push({ id: 'struktur', bad: 1, t: 'Blätter überlastet: mehr Blätter oder größerer Rotor' }); if (d.cargo > cargoMax) warns.push({ id: 'cargo', t: `Laderaum fasst nur ${cargoMax} kg Fracht` }); if (margin < 5) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit vorn: hecklastig' }); if (margin > 34) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Rotor zu weit hinten: kopflastig' }); if (d.cockpit < 1) warns.push({ id: 'cockpit', t: 'Ohne Instrumente keine Zulassung' }); if (mtow > mr.maxMtow) warns.push({ id: 'struktur', bad: 1, t: `Material nur bis ${Math.round(mr.maxMtow)} kg ausgelegt` });
   return { heli: 1, jet: false, tp, area: disc, AR: 0, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway: 30, climb: ratio < 1.02 ? 0 : Math.max(.7, climb), hover: Math.round(hover / 10) * 10, ratio, load, margin, cg: cg / L, np: xm / L, cargoMax, freeCargo: cargo, abreast: ab, rows, matTotal, labor, life, noise, hour, seatKm: hour / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: 0, prop: R, limit: mr.maxMtow };
 }
+// Ohne eigene Wahl gilt die beste einfache Lösung: Spaltklappen, sobald sie erforscht sind
+export const klappenArt = (d, S) => d.klappen || (has(S, 'klappen') ? 'spalt' : 'einfach');
 export function computeStats(d, S) {
   if (d.heli) return heliStats(d, S);
   const dia0 = d.dia; let lay = null; if (d.nur) { lay = D.cabinLayout(d); d = { ...d, dia: 6 }; }
@@ -80,10 +82,10 @@ export function computeStats(d, S) {
   const inb = jet && d.engPos === 'rumpf', ab = inb && d.ab && has(S, 'nachbrenner'); if (d.mil === 'see') cabin += 420; if (inb) cabin += d.mil === 'jaeger' ? 1100 : 260;
   if (h2) cabin += 60; const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
   cabin += d.seats * (wi.mass || 0) + (dr.mass || 0);
-  let mtow = 1200, m = {};
+  const kl = D.KLAPPEN[klappenArt(d, S)]; let mtow = 1200, m = {};
   for (let i = 0; i < 14; i++) {
     const k = Math.pow(mtow / 1000, .22), xl = Math.max(1, mtow / 20000);
-    m.fluegel = 6 * area * Math.sqrt(AR / 7) * k * M[d.mats.fluegel].mass * (1 + d.sweep * .006) * (d.wingPos === 'hoch' ? .94 : 1) + (d.winglets ? 9 + area * .2 : 0); m.fluegel *= xl ** .38;
+    m.fluegel = 6 * area * Math.sqrt(AR / 7) * k * M[d.mats.fluegel].mass * (1 + d.sweep * .006) * (d.wingPos === 'hoch' ? .94 : 1) + (d.winglets ? 9 + area * .2 : 0); m.fluegel *= xl ** .38 * kl.m;
     m.rumpf = 6.1 * wet * k * M[d.mats.rumpf].mass * (1 + D.CARGO[d.door].f * .025) * (press ? 1.09 : 1) * xl ** .08 * (d.buckel ? 1.05 : 1) * (delta ? 1.12 : 1);
     m.leitwerk = 5.4 * tailA * k * M[d.mats.leitwerk].mass * (d.tailType === 'T' ? 1.16 : 1);
     m.gear = mtow * (d.retract ? .06 : .046);
@@ -107,7 +109,7 @@ export function computeStats(d, S) {
   const vc = cruise / 3.6; let burn = (jet ? E.sfc * (sst ? .5 * .125 * sst * vc * vc + 2 * W * W / (.125 * Math.PI * .5 * d.span * d.span) / (vc * vc) : .5 * rc * f * vc * vc + indD / (vc * vc)) / 1000 : kw * (tp ? .66 : .68) * E.sfc) / .72; // l/h
   if (h2) burn *= 3.62; const wh = has(S, 'akku2') ? 440 : 260, Pel = el ? kw * .42 : 0; if (el) burn = Pel * .2;
   const range = el ? d.fuel * wh * .84 / 1000 / Pel * cruise : d.fuel * .86 / burn * cruise * (jet ? 1.06 : 1);
-  const cl = (1.5 + (has(S, 'klappen') ? .38 : 0) + (wide ? .7 : 0)) * Math.cos(d.sweep * Math.PI / 180) ** 1.4 * (delta ? .62 : 1);
+  const cl = (1.5 + kl.auf + (wide ? .7 : 0)) * Math.cos(d.sweep * Math.PI / 180) ** 1.4 * (delta ? .62 : 1);
   const vs = Math.sqrt(2 * W / (rho * area * cl)), thrust = jet ? T0 * (ab ? 1.35 : .93) : kw * 600 / (vs * .85);
   const roll = 1.44 * W * W / (g * rho * area * cl * thrust);
   const to = roll * 1.5 + 110, ld = vs * vs * .44 + 130;
@@ -129,8 +131,8 @@ export function computeStats(d, S) {
   const matCost = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].cost, 0) * 13;
   const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * (wi.life || 1) * (dr.life || 1) * (cracks ? .62 : 1) * (E.own ? clamp(.82 + .18 * E.life, .85, 1.06) : 1);
   const time = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].time, 0) / air;
-  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : h2 ? 1.3 : 1.05) + (el ? d.fuel * 17 : h2 ? d.fuel * 3.6 : 0) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
-  const labor = Math.round((34 + air * .2 * Math.min(2.2, 1 + Math.max(0, air - 1500) / 6000) * time + n * 14 + d.seats * 2.6 + (d.retract ? 20 : 0) + (press ? wet * 1.3 : 0) + (jet ? n * 70 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
+  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : h2 ? 1.3 : 1.05) + (el ? d.fuel * 17 : h2 ? d.fuel * 3.6 : 0) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + area * kl.k + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
+  const labor = Math.round((34 + kl.h + air * .2 * Math.min(2.2, 1 + Math.max(0, air - 1500) / 6000) * time + n * 14 + d.seats * 2.6 + (d.retract ? 20 : 0) + (press ? wet * 1.3 : 0) + (jet ? n * 70 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
   const noise = E.noise + (n - 1) * 3 - (d.nur ? 9 : 0);
   const cost100 = burn * (h2 ? .17 : .55) + (el ? d.fuel * .006 : 0) + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
   const freeCargo = cargo;
@@ -297,7 +299,7 @@ export function startProject(S, d) {
   if (S.models.filter(m => m.phase === 'dev' || m.phase === 'proto').length >= 2) return 'Mehr als zwei neue Projekte schafft dein Team nicht.';
   pay(S, c);
   const bm = d.base && model(S, d.base);
-  const m = { id: S.nextId++, name: d.name, d: structuredClone(d), s, more: !!bm && d.seats > bm.d.seats * 1.03, shared: bm ? Math.round((bm.built + (bm.shared || 0)) * .6) : 0, phase: 'dev', p: 0, effort: devEffort(s, d, S), tests: {}, flaws: [], found: [], job: null, at: 'home', fix: 0, built: 0, sold: 0, price: Math.round(d.goal?.price || 0) };
+  const m = { id: S.nextId++, name: d.name, d: { ...structuredClone(d), ...(d.heli || d.nur || d.delta ? {} : { klappen: klappenArt(d, S) }) }, s, more: !!bm && d.seats > bm.d.seats * 1.03, shared: bm ? Math.round((bm.built + (bm.shared || 0)) * .6) : 0, phase: 'dev', p: 0, effort: devEffort(s, d, S), tests: {}, flaws: [], found: [], job: null, at: 'home', fix: 0, built: 0, sold: 0, price: Math.round(d.goal?.price || 0) };
   S.models.push(m); log(S, `${m.name}: Detailkonstruktion gestartet.`); if (S.guide < 2) S.guide = 2; return null;
 }
 function rollFlaws(S, m) {
@@ -641,7 +643,8 @@ function rivalsMonth(S) {
   }
 }
 // Aussehen eines Konkurrenzmodells, immer gleich bei gleichem Startwert
-export function rivalDesign(mo) {
+export function rivalDesign(mo) { const d = rivalForm(mo); if (!d.heli) d.klappen = mo.y >= 1965 && ['kurz', 'lang', 'gfracht'].includes(mo.seg) ? 'doppel' : mo.y >= 1953 ? 'spalt' : 'einfach'; return d; }
+function rivalForm(mo) {
   const u = n => hash(mo.s, n), p = { schule: 'schule', privat: 'reise', airline: 'linie', fracht: 'linie', business: 'business', kurz: 'kurzjet', lang: mo.y < 1969 ? 'langjet' : 'grossraum', ueber: 'ueber', taxi: 'taxi', rettung: mo.y < 1956 ? 'hleicht' : 'hmittel', offshore: 'hmittel', kran: 'hlast', gfracht: mo.y < 1969 ? 'langjet' : 'grossraum', regional: mo.y < 1957 ? 'regio' : 'regiojet' }[mo.seg], d = fresh(p), W = ['rect', 'oval', 'rund', 'panorama', ...(mo.y >= 1965 ? ['modern', 'modern'] : [])];
   if (['kurz', 'lang', 'gfracht'].includes(mo.seg)) { d.nose = .35 + u(3) * .5; if (u(7) < .3 && d.engCount === 2) { d.engPos = 'heck'; d.tailType = 'T'; } if (mo.y < 1964) { d.engine = 'j75'; d.win = 'oval'; } if (mo.seg === 'gfracht') { d.cab = null; d.seats = 0; d.cargo = 1e5; d.door = d.buckel ? 5 : 2; d.cargo = computeStats(d, null).cargoMax * .6 | 0; } d.wx = autoBalance(d, null); return d; }
   if (d.heli) { d.nose = .3 + u(3) * .6; if (d.heli === 'multi') { d.len = 7 + Math.round(u(1) * 8) / 10; d.wx = autoBalance(d, null); return d; } if (d.heli === 'heck') d.blades = 3 + Math.floor(u(4) * 3); d.skids = u(5) < .5; if (p === 'hmittel' && mo.seg === 'rettung') { d.seats = 8; d.fuel = 900; } d.wx = autoBalance(d, null); return d; }
@@ -665,7 +668,7 @@ export function variant(S, m, kind) {
   if (kind === 'lang' || kind === 'kurz') { const rows = Math.max(1, Math.round((d.cab ? d.cab.y : d.seats / D.abreast(d.dia)) * .18)) * (kind === 'lang' ? 1 : -1); if (d.cab) d.cab.y = Math.max(0, d.cab.y + rows); else d.seats = Math.max(2, d.seats + rows * D.abreast(d.dia)); d.len = Math.ceil(clamp(d.len + (D.cabinLayout(d).len - cab0) / (d.dia >= 3 ? .68 : .53), 6, L.len[1]) * 10) / 10; d.wx = clamp(d.wx * len0 / d.len + (d.len - len0) / 2 / d.len, .2, .55); }
   if (kind === 'fracht') { d.cab = null; d.seats = 0; d.door = d.buckel ? 5 : 2; d.cargo = 1e6; const c = computeStats(d, S).cargoMax, pay = m.d.seats * 95 + m.d.cargo; d.cargo = Math.round(Math.min(c, pay * 1.55, L.cargo[1]) / 50) * 50; }
   if (kind === 'zivil') { delete d.mil; delete d.paint; }
-  if (kind === 'neo') { const t = D.ENGINES[d.engine], best = Object.entries(D.ENGINES).filter(([k, e]) => (e.type || '') === (t.type || '') && (!e.needs || has(S, e.needs)) && (e.kn ? e.kn >= t.kn * .93 && e.kn <= t.kn * 1.35 : e.kw >= t.kw * .93 && e.kw <= t.kw * 1.35)).sort((a, b) => a[1].sfc - b[1].sfc)[0]; if (best) d.engine = best[0]; if (has(S, 'winglets')) d.winglets = true; if (has(S, 'funknav')) d.cockpit = 2; const y = yearOf(S); for (const w of ['modern', 'dimm']) if (y >= D.WINDOWS[w].from) d.win = w; if (y >= D.SHIELDS.maske.from) d.shield = 'maske'; }
+  if (kind === 'neo') { const t = D.ENGINES[d.engine], best = Object.entries(D.ENGINES).filter(([k, e]) => (e.type || '') === (t.type || '') && (!e.needs || has(S, e.needs)) && (e.kn ? e.kn >= t.kn * .93 && e.kn <= t.kn * 1.35 : e.kw >= t.kw * .93 && e.kw <= t.kw * 1.35)).sort((a, b) => a[1].sfc - b[1].sfc)[0]; if (best) d.engine = best[0]; if (has(S, 'winglets')) d.winglets = true; if (d.klappen === 'einfach' && has(S, 'klappen')) d.klappen = 'spalt'; if (has(S, 'funknav')) d.cockpit = 2; const y = yearOf(S); for (const w of ['modern', 'dimm']) if (y >= D.WINDOWS[w].from) d.win = w; if (y >= D.SHIELDS.maske.from) d.shield = 'maske'; }
   if (d.cab) d.seats = D.cabinSeats(d); d.wx = autoBalance(d, S); d.goal = { seats: d.seats, range: Math.round(m.s.range), runway: m.s.runway, price: m.price }; return d;
 }
 
