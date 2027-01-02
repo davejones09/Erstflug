@@ -239,6 +239,15 @@ function bladeGeo(pr) {
   for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); g.dispose(); return f;
 }
+// Neunzylinder-Sternmotor mit Kühlrippen, Stößelrohren und Gehäuse; Radius der Haube = 1
+let STERN = null;
+function sternmotor() {
+  if (STERN) return STERN; const P = [], N = [], C3 = [], M = new THREE.Matrix4(), add = (g, farbe, a = 0) => { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(M.makeRotationX(a)); const c = new THREE.Color(farbe); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C3.push(c.r, c.g, c.b); }, v = (x, y) => new THREE.Vector2(x, y);
+  const lauf = [v(.1, .2)]; for (let i = 0; i < 9; i++) { const y = .27 + i * .034; lauf.push(v(.085, y), v(.128, y + .008), v(.128, y + .018), v(.085, y + .026)); } const kopf = [v(.085, .575), v(.142, .585), v(.142, .605), v(.11, .612), v(.142, .625), v(.142, .645), v(.11, .652), v(.138, .665), v(.12, .71), v(0, .725)];
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, L = (f, m) => add(new THREE.LatheGeometry(m, 10), f, a); L('#4d5357', lauf); L('#a9b0b3', kopf); for (const z of [-.055, .055]) { const s = new THREE.CylinderGeometry(.014, .014, .42, 6); s.translate(.15, .45, z); add(s, '#15181a', a); const k = new THREE.BoxGeometry(.07, .07, .05); k.translate(.125, .67, z); add(k, '#7d8588', a); } }
+  const g = new THREE.LatheGeometry([v(.3, -.16), v(.3, .1), v(.27, .15), v(.2, .2), v(.13, .25), v(.1, .32), v(0, .33)], 28); g.rotateZ(-Math.PI / 2); add(g, '#5d6f78'); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, b = new THREE.CylinderGeometry(.013, .013, .03, 6); b.rotateZ(Math.PI / 2); b.translate(.145, .245, 0); add(b, '#c3c9cb', a); }
+  STERN = new THREE.BufferGeometry(); STERN.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); STERN.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); STERN.setAttribute('color', new THREE.Float32BufferAttribute(C3, 3)); return STERN;
+}
 function wheel(r, x, y, z, w = .34) { const g = new THREE.Group(), t = mesh(new THREE.TorusGeometry(r * .68, r * .32, 12, 24), tyre()), h = mesh(new THREE.CylinderGeometry(r * .46, r * .46, r * w, 16), steel()); t.scale.z = .85; h.rotation.x = Math.PI / 2; g.add(t, h); g.position.set(x, y, z); return g; }
 
 /* ---------- Umrisse von Flügel und Leitwerk ---------- */
@@ -363,7 +372,7 @@ export function buildPlane(d, liv = {}) {
   };
   const ringCowl = (x, y, z, r, len) => { // Sternmotor mit NACA-Haube
     const g = new THREE.Group(); g.add(loft([[x - .1, 0, r * .68, r * .68], [x - .02, 0, r * .72, r * .72], [x, 0, r * .8, r * .8], [x - .05, 0, r * .91, r * .91], [x - .17, 0, r * .99, r * .99], [x - len * .55, 0, r, r], [x - len, 0, r * .93, r * .93]], cowlC)); const dk = mesh(new THREE.CircleGeometry(r * .72, 24), dark()); dk.rotation.y = Math.PI / 2; dk.position.x = x - .2; g.add(dk);
-    const cg = new THREE.CylinderGeometry(.06, .075, r * .42, 8); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, c = new THREE.Mesh(cg, steel()); c.position.set(x - .15, Math.cos(a) * r * .46, Math.sin(a) * r * .46); c.rotation.x = a; g.add(c); } const hub = new THREE.Mesh(new THREE.SphereGeometry(r * .26, 14, 10), steel()); hub.position.x = x - .14; g.add(hub); g.position.set(0, y, z); parts.engines.add(g);
+    const st = mesh(sternmotor(), std('stern', { vertexColors: true, roughness: .42, metalness: .55 })); st.scale.setScalar(r); st.position.x = x - .16; g.add(st); g.position.set(0, y, z); parts.engines.add(g);
   };
   let propY = 0;
   // Strahltriebwerk als Gondel: Einlauf, Fan, Düse
