@@ -15,7 +15,7 @@ const PRIMER = '#93a05a';
 const mats = {};
 // Nachts leuchten die Kabinenfenster; Lack bekommt eine Klarlackschicht, die den Himmel spiegelt
 export const LICHT = { value: 0 };
-function lack(o, klar, fenster) { const m = new THREE.MeshPhysicalMaterial({ ...o, clearcoat: klar, clearcoatRoughness: .09 }); if (fenster) { m.onBeforeCompile = sh => { sh.uniforms.licht = LICHT; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float licht;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(licht>.01&&roughnessFactor<.1){float z=fract(sin(floor(vMapUv.x*170.)*12.9898)*43758.5);totalEmissiveRadiance+=vec3(1.,.66,.34)*licht*(.55+z*1.5);}'); }; m.customProgramCacheKey = () => 'fenster'; } return m; }
+function lack(o, klar, fenster) { const m = new THREE.MeshPhysicalMaterial({ ...o, clearcoat: klar, clearcoatRoughness: .09 }); if (fenster) { m.onBeforeCompile = sh => { sh.uniforms.licht = LICHT; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float licht;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif(licht>.01&&roughnessFactor<.1){float z=fract(sin(floor(vMapUv.x*${fenster.toFixed(1)})*12.9898)*43758.5);totalEmissiveRadiance+=vec3(1.,.66,.34)*licht*${fenster > 1 ? '(.55+z*1.5)' : '.13'};}`); }; m.customProgramCacheKey = () => 'fenster' + fenster.toFixed(1); } return m; }
 const std = (k, o) => mats[k] ??= new THREE.MeshStandardMaterial(o);
 const dark = () => std('dark', { color: 0x1b1f22, roughness: .7, metalness: .2 });
 const tyre = () => std('tyre', { color: 0x17191b, roughness: .95 });
@@ -202,7 +202,7 @@ function paint(d, liv, primed, F) {
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
-  return lack({ map: t, roughnessMap: o, metalnessMap: o, roughness: 1, metalness: 1 }, primed ? 0 : d.mats.rumpf === 'holz' ? .3 : .85, true);
+  return lack({ map: t, roughnessMap: o, metalnessMap: o, roughness: 1, metalness: 1 }, primed ? 0 : d.mats.rumpf === 'holz' ? .3 : .85, small ? 1 : Math.max(4, Math.round(L / .95)));
 }
 function skin(kind, color, primed, tipCol, lines = 1) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), l = look[kind], own = color && color !== l.base;
@@ -356,7 +356,7 @@ export function buildPlane(d, liv = {}) {
   // Triebwerke
   const props = [], spinM = new THREE.MeshStandardMaterial({ color: liv.base ? '#2b3034' : liv.color2, roughness: .3, metalness: .15 }), cowlC = rolle(d.lack?.trieb ?? 1, liv.color);
   const prop = (x, y, z) => {
-    const g = new THREE.Group(), sr = radial ? .17 : .15, sp = mesh(new THREE.LatheGeometry([[0, .3], [.045, .28], [.09, .22], [.13, .12], [.15, 0], [.15, -.04]].map(([a, b]) => new THREE.Vector2(a / .15 * sr, b * (radial ? 1 : 1.1))), 24), spinM); sp.rotation.z = -Math.PI / 2; const bl = new THREE.Group(), n = tp ? 4 : radial ? 3 : 2, bg = bladeGeo(pr);
+    const g = new THREE.Group(), sr = radial ? .17 : .15, sp = mesh(new THREE.LatheGeometry([[.15, -.04], [.15, 0], [.13, .12], [.09, .22], [.045, .28], [0, .3]].map(([a, b]) => new THREE.Vector2(a / .15 * sr, b * (radial ? 1 : 1.1))), 24), spinM); sp.rotation.z = -Math.PI / 2; const bl = new THREE.Group(), n = tp ? 4 : radial ? 3 : 2, bg = bladeGeo(pr);
     for (let i = 0; i < n; i++) { const h = new THREE.Group(), b = mesh(bg, blade()), t = mesh(new THREE.BoxGeometry(.016, pr * .07, pr * .075), std('tip', { color: 0xf0c02c })); t.position.y = pr * .93; t.rotation.y = -.36 + Math.PI / 2 - 1.22; h.add(b, t); h.rotation.x = i / n * Math.PI * 2; bl.add(h); }
     const dk = new THREE.Mesh(new THREE.CircleGeometry(pr, 40), disk); dk.rotation.y = Math.PI / 2; dk.visible = false; g.add(sp, bl, dk); g.position.set(x, y, z); parts.engines.add(g); props.push({ bl, dk });
   };
