@@ -47,6 +47,7 @@ export const COCKPIT = [
   { name: 'Einfach', mass: 15, cost: 500, text: 'Nur Sichtflug am Tag' },
   { name: 'Instrumente', mass: 38, cost: 1900, text: 'Nötig für Nacht, Regen und Schnee' },
   { name: 'Funknavigation', mass: 62, cost: 5200, needs: 'funknav', text: 'Airlines zahlen dafür mehr' },
+  { name: 'Bildschirme', mass: 48, cost: 16000, needs: 'bildschirm', text: 'Leichter und übersichtlicher. Ab den 90ern erwarten Airlines das.' },
 ];
 // Landeklappen: auf = mehr Auftrieb, m = Flügelgewicht, k = Kr je m² Flügel, h = Arbeitsstunden
 export const KLAPPEN = {
@@ -335,6 +336,7 @@ export const STATES = ['Republik Nordmark', 'Königreich Valdez', 'Ostmark', 'F�
 
 /* ---------- Großprojekte ---------- */
 MATERIALS.cfk = { name: 'Kohlefaser', mass: .77, cost: 3.1, life: 1.55, time: 1.2, maxMtow: 900000, smooth: .94, needs: 'verbund', text: 'Leicht, rostfrei und spiegelglatt. Macht jedes Flugzeug sparsamer, verträgt aber keine Überschallhitze.' };
+RESEARCH.bildschirm = { branch: 'Antrieb und Technik', name: 'Bildschirmcockpit', effort: 9000, cost: 1400000, needs: 'funknav', from: 1982, text: 'Bildschirme statt Rundinstrumente. Neue Cockpitstufe im Entwurf.' };
 RESEARCH.verbund = { branch: 'Materialien', name: 'Verbundwerkstoffe', effort: 16000, cost: 6000000, needs: 'titan', from: 1978, text: 'Schaltet Kohlefaser frei: 23 % leichter als Aluminium.' };
 RESEARCH.ueberschall = { branch: 'Aerodynamik', name: 'Überschallverkehr', effort: 15000, cost: 5500000, needs: ['verkehr', 'titan'], from: 1965, text: 'Deltaflügel und doppelte Schallgeschwindigkeit. Schaltet die Falk J170 frei.' };
 RESEARCH.doppeldeck = { branch: 'Aerodynamik', name: 'Doppeldecker', effort: 22000, cost: 9000000, needs: 'grossraum', from: 1985, text: 'Zwei durchgehende Decks für bis zu 850 Sitze. Schaltet die Vega F320 frei.' };

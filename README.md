@@ -26,6 +26,7 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/flug.js` | Flugphysik der Testflüge: Auftrieb, Strömungsabriss, Fahrwerk, Böen, Autopilot, Szenenablauf, Kundenübergabe |
 | `js/himmel.js` | Himmel, Wolken, Sterne, Spiegelungen, Regen und Schneefall als Shader |
 | `js/modelle.js` | Lädt fertige 3D-Modelle aus `assets/modelle/`. Neue Dateien vorher mit `werkzeug/modell.py` umwandeln |
+| `js/einbau.js`, `js/teile.js` | Sitze, Räder und Cockpit. `teile.js` erzeugt `werkzeug/teil.py` aus texturlosen GLBs |
 | `js/anordnung.js` | Triebwerke und Fahrwerk frei anordnen: Lage, Schwerpunkt, Prüfungen |
 | `js/see.js` | See hinter der Startbahn: Wasser, Ufer, Kielwasser, Gischt, Wasserplatz |
 | `js/schwimmer.js` | Schwimmer, Bootsrumpf, Amphibienfahrwerk, Transportwagen |
@@ -41,6 +42,7 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/werkstatt.js` | Formwerkstatt: Bauplan zum Ziehen für Rumpf, Flügel und Leitwerk |
 | `js/heli.js` | Hubschrauber aus dem Entwurf in 3D |
 | `js/team.js` | Führungskräfte: Bewerber, Charakter, Wirkung und abgegebene Aufgaben |
+| `js/anspruch.js` | Was Kunden in welchem Jahrzehnt erwarten und wie Muster dadurch veralten |
 | `js/motor.js` | Triebwerkssparte: Kreisprozess, Prüfstand, Verkauf |
 | `js/engine3d.js` | Triebwerk als 3D-Schnittmodell |
 | `js/map.js` | Live-Karte |
