@@ -1,0 +1,20 @@
+// Bildkette: Szene in hoher Helligkeit rendern, Lichter überstrahlen lassen, Tonwerte und Farben fertig machen
+import * as THREE from '../vendor/three.module.min.js';
+const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', pass = (fs, u, o = {}) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: 'precision highp float;varying vec2 v;' + fs, depthTest: false, depthWrite: false, toneMapped: false, ...o }), T = () => ({ value: null });
+export class Bild {
+  constructor(r) {
+    this.r = r; const gl = r.getContext(); this.ok = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')); if (!this.ok) return;
+    const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.haupt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.st = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(4, 4, o)); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.s = new THREE.Scene(); this.s.add(this.q);
+    this.mHell = pass('uniform sampler2D a;uniform vec2 px;void main(){vec3 c=vec3(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.)*px;vec3 q=min(texture2D(a,v+o).rgb,vec3(24.));float k=1./(1.+max(q.r,max(q.g,q.b)));c+=q*k;w+=k;}c/=w;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.85,1.9,l),1.);}', { a: T(), px: { value: new THREE.Vector2() } });
+    this.mAb = pass('uniform sampler2D a;uniform vec2 px;void main(){vec3 c=texture2D(a,v).rgb*4.;c+=texture2D(a,v+px).rgb+texture2D(a,v-px).rgb+texture2D(a,v+px*vec2(1.,-1.)).rgb+texture2D(a,v+px*vec2(-1.,1.)).rgb;gl_FragColor=vec4(c/8.,1.);}', { a: T(), px: { value: new THREE.Vector2() } });
+    this.mAuf = pass('uniform sampler2D a;uniform vec2 px;void main(){vec3 c=texture2D(a,v+px*vec2(2.,0.)).rgb+texture2D(a,v-px*vec2(2.,0.)).rgb+texture2D(a,v+px*vec2(0.,2.)).rgb+texture2D(a,v-px*vec2(0.,2.)).rgb+2.*(texture2D(a,v+px).rgb+texture2D(a,v-px).rgb+texture2D(a,v+px*vec2(1.,-1.)).rgb+texture2D(a,v+px*vec2(-1.,1.)).rgb);gl_FragColor=vec4(c/12.,1.);}', { a: T(), px: { value: new THREE.Vector2() } }, );
+    Object.assign(this.mAuf, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, transparent: true });
+    this.mEnd = pass('uniform sampler2D a,b;uniform float glanz,rand,t,satt;void main(){vec3 c=texture2D(a,v).rgb+texture2D(b,v).rgb*glanz;vec2 q=v-.5;c*=1.-rand*smoothstep(.18,.62,dot(q,q)*1.35);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\nfloat l=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));gl_FragColor.rgb=max(mix(vec3(l),gl_FragColor.rgb,satt),0.);\n#include <colorspace_fragment>\ngl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23))+t)*43758.5)-.5)/255.*1.6;}', { a: T(), b: T(), glanz: { value: .1 }, rand: { value: .3 }, t: { value: 0 }, satt: { value: 1.08 } }, { toneMapped: true });
+  }
+  groesse(w, h) { if (!this.ok || (this.w === w && this.h === h)) return; this.w = w; this.h = h; this.haupt.setSize(w, h); let a = w, b = h; for (const t of this.st) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); t.setSize(a, b); } }
+  zug(m, quelle, ziel) { m.uniforms.a.value = quelle.texture; if (m.uniforms.px) m.uniforms.px.value.set(1 / quelle.width, 1 / quelle.height); this.q.material = m; this.r.setRenderTarget(ziel); this.r.render(this.s, this.cam); }
+  render(szene, cam, t) {
+    const r = this.r, S = this.st; r.setRenderTarget(this.haupt); r.clear(); r.render(szene, cam); const ac = r.autoClear; r.autoClear = false; this.zug(this.mHell, this.haupt, S[0]); for (let i = 1; i < S.length; i++) this.zug(this.mAb, S[i - 1], S[i]); for (let i = S.length - 1; i > 0; i--) this.zug(this.mAuf, S[i], S[i - 1]);
+    const m = this.mEnd; m.uniforms.b.value = S[0].texture; m.uniforms.t.value = t % 10; this.zug(m, this.haupt, null); r.autoClear = ac;
+  }
+}

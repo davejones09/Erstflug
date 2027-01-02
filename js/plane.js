@@ -12,6 +12,9 @@ import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), { clamp, smoothstep, lerp } = THREE.MathUtils;
 const PRIMER = '#93a05a';
 const mats = {};
+// Nachts leuchten die Kabinenfenster; Lack bekommt eine Klarlackschicht, die den Himmel spiegelt
+export const LICHT = { value: 0 };
+function lack(o, klar, fenster) { const m = new THREE.MeshPhysicalMaterial({ ...o, clearcoat: klar, clearcoatRoughness: .09 }); if (fenster) { m.onBeforeCompile = sh => { sh.uniforms.licht = LICHT; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float licht;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(licht>.01&&roughnessFactor<.1){float z=fract(sin(floor(vMapUv.x*170.)*12.9898)*43758.5);totalEmissiveRadiance+=vec3(1.,.66,.34)*licht*(.55+z*1.5);}'); }; m.customProgramCacheKey = () => 'fenster'; } return m; }
 const std = (k, o) => mats[k] ??= new THREE.MeshStandardMaterial(o);
 const dark = () => std('dark', { color: 0x1b1f22, roughness: .7, metalness: .2 });
 const tyre = () => std('tyre', { color: 0x17191b, roughness: .95 });
@@ -20,7 +23,7 @@ const blade = () => std('blade', { color: 0x2a2e31, roughness: .45, metalness: .
 const exhaust = () => std('exhaust', { color: 0x5d5148, roughness: .55, metalness: .7 });
 const frameM = () => std('frame', { color: 0xc9a46a, roughness: .8 });
 const frameS = () => std('frameS', { color: 0x8c979c, roughness: .5, metalness: .6 });
-const disk = new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false });
+export const disk = new THREE.MeshBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false });
 const look = { holz: { rough: .7, metal: 0, base: '#efe7d0' }, stahl: { rough: .48, metal: .08, base: '#eceeea' }, alu: { rough: .3, metal: .72, base: '#e3e8ea' }, titan: { rough: .36, metal: .8, base: '#cfc9be' }, cfk: { rough: .22, metal: .04, base: '#f4f5f4' } };
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; return o; };
 
@@ -198,7 +201,7 @@ function paint(d, liv, primed, F) {
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
-  return new THREE.MeshStandardMaterial({ map: t, roughnessMap: o, metalnessMap: o, roughness: 1, metalness: 1 });
+  return lack({ map: t, roughnessMap: o, metalnessMap: o, roughness: 1, metalness: 1 }, primed ? 0 : d.mats.rumpf === 'holz' ? .3 : .85, true);
 }
 function skin(kind, color, primed, tipCol, lines = 1) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), l = look[kind], own = color && color !== l.base;
@@ -206,7 +209,7 @@ function skin(kind, color, primed, tipCol, lines = 1) {
   g.strokeStyle = kind === 'holz' ? 'rgba(110,90,45,.2)' : 'rgba(40,55,65,.16)'; g.lineWidth = 1.5; for (let x = kind === 'holz' ? 20 : 42; x < 512; x += kind === 'holz' ? 20 : 42) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
   g.strokeStyle = 'rgba(18,28,36,.6)'; g.lineWidth = 2.5; if (lines?.P) { const Y = x => Math.acos((x - .5) / .5) / Math.PI * 128, R = (a, b, x) => { for (const k of [1, -1]) { const y = k > 0 ? Y(x) : 256 - Y(x), e = k > 0 ? 0 : 256; g.beginPath(); g.moveTo(a * 512, e); g.lineTo(a * 512, y); g.lineTo(b * 512, y); g.lineTo(b * 512, e); g.stroke(); } }; for (const [a, b] of lines.P) R(a, b, lines.xh); if (lines.P.length) R(lines.P.at(-1)[1] + .015, .95, .78); } else if (lines) for (const y of [36, 220]) { const e = y < 128 ? 0 : 256; g.beginPath(); g.moveTo(40, e); g.lineTo(40, y); g.lineTo(486, y); g.lineTo(486, e); g.moveTo(268, y); g.lineTo(268, e); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: primed ? .75 : own ? .42 : l.rough, metalness: primed ? .05 : own ? .05 : l.metal, side: THREE.DoubleSide });
+  return lack({ map: t, roughness: primed ? .75 : own ? .42 : l.rough, metalness: primed ? .05 : own ? .05 : l.metal, side: THREE.DoubleSide }, primed ? 0 : kind === 'holz' ? .25 : own ? .8 : .35);
 }
 
 /* ---------- Flächen: echtes Profil entlang einer Linie ---------- */
@@ -289,7 +292,7 @@ export function buildPlane(d, liv = {}) {
     if (kP.length) { const k = klappen(stat, QS, kP, kArt, z, mesh, wingM, !small && L > 16 ? std('spoil', { color: 0xc3c9cb, roughness: .5, metalness: .2, side: THREE.DoubleSide }) : null, !small && L > 16 && kArt !== 'einfach'); kl.push(k); for (const o of k.teile) { parts.wings.add(o); wm.push(o); } for (const o of k.stoer) parts.wings.add(o); }
     const tip = V(leX(1) - root0 * (delta ? .03 : tipK * .35), wzY(half), z * half);
     if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: rolle(d.lack?.spitzen ?? 1, liv.color), side: THREE.DoubleSide, roughness: .4 }))); }
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 1.6)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 7)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
     if (high && small && !twin) { const k = half * .5, x = -xw - d.chord * .34, c = F.at(-x); for (const [dx, r] of [[0, .042], [d.chord * .36, .03]]) parts.wings.add(rod(V(x - dx * .35, c.b + .12, z * c.w * .8), V(x - dx, wzY(k) - .05, z * k), r, steel(), .45)); }
   }
   if (F.big && d.wingPos === 'tief' && !delta) { const a = -xw + R * 1.1, b = -xw - root0 - R * 1.7, l = a - b; parts.wings.add(loft([[a, cm.b + R * .3, .02, R * .2], [a - l * .12, cm.b + R * .3, R * .3, R * .72, 2.3], [a - l * .32, cm.b + R * .3, R * .42, R * 1.0, 2.6], [a - l * .62, cm.b + R * .3, R * .42, R * .98, 2.6], [a - l * .86, cm.b + R * .3, R * .3, R * .66, 2.3], [b, cm.b + R * .28, .02, R * .12]], liv.base || '#e4e6e1')); }
@@ -308,7 +311,7 @@ export function buildPlane(d, liv = {}) {
     const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, fX(.42) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: rolle(d.lack?.flosse.c, liv.color), roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; if (!eigenH) { parts.tail.add(fo); tm.push(fo); } else fo.geometry.dispose(); g.dispose();
     if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const c = fC(.985); stab(fX(.985) - tc * .62, yb + H); parts.tail.add(loft([[fX(.985) + c * .35, yb + H, .01, .01], [fX(.985) + c * .1, yb + H, .07, .06], [fX(.985) - c * .7, yb + H, .08, .07], [fX(.985) - c - .1, yb + H, .01, .01]], rolle(d.lack?.flosse.c, liv.color))); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
   }
-  const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 1.2)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
+  const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 3)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
 
   if (F.nf) { const w = scheiben(F, d, new THREE.MeshStandardMaterial({ color: 0x18242d, roughness: .07, metalness: .35, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), new THREE.MeshStandardMaterial({ color: d.shield === 'maske' ? 0x0f1214 : 0x6d777d, roughness: .5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), mesh); parts.tail.add(w); }
 
@@ -418,7 +421,7 @@ export function buildPlane(d, liv = {}) {
   body.add(parts.frame, parts.skin, parts.wings, parts.tail, parts.engines, parts.gear, parts.jacks); body.position.set(L * .4, 0, 0);
   const shared = new Set([disk]);
   root.userData = {
-    ground: -gy, len: L, span: d.span, wy, parts,
+    blitz: bc.material, ground: -gy, len: L, span: d.span, wy, parts,
     spin(v) { for (const p of props) { p.bl.rotation.x += v; const fast = Math.abs(v) > .35 && !p.jet; p.dk.visible = fast; p.bl.visible = !fast || Math.abs(v) < .6; } },
     door: openDoor, cabin: showCabin,
     jet, doorAt: { x: -(F.door[0] + F.door[1]) / 2 + L * .4, y: F.door[2], z: F.pt(F.at((F.door[0] + F.door[1]) / 2), F.v((F.door[0] + F.door[1]) / 2, F.door[2]) * Math.PI * 2)[1] },
