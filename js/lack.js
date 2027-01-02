@@ -39,6 +39,11 @@ export function malRumpf(M, d, liv) {
   for (const e of A.ebenen) if (e.P) { const P = umriss(e, L, R); for (const [k, c] of [[g, C[e.c]], [q, glanz(e.c)]]) { k.beginPath(); P.forEach(([x, y], i) => { const a = X(Math.min(L, Math.max(0, x))), b = Y(Math.min(L * .996, Math.max(L * .004, x)), y); i ? k.lineTo(a, b) : k.moveTo(a, b); }); k.closePath(); k.fillStyle = c; k.fill(); } }
 }
 // Welche Farbe liegt an dieser Stelle obenauf?
+// Sucht fürs Kennzeichen eine Stelle, an der es ganz auf einer Farbe steht
+export function kennPlatz(d, liv, x, y, h, L, R, at, frei) {
+  for (const q of [1, .85, .7, .58]) for (const o of [0, -.08, .08, -.16, .16, -.24, .24, -.34, -.44, .34, .44, .54, .64]) { const hh = h * q, yy = y + o * R, w = hh * 1.5; if ((o > .24 && !frei) || yy + hh * .6 > at.t || yy - hh * .6 < at.b + R * .12) continue; let c = null, gut = true; for (const a of [-1, -.5, 0, .5, 1]) for (const b of [-.62, 0, .62]) { const f = deckfarbe(d, liv, x + a * w, yy + b * hh, L, R); c ??= f; if (f !== c) gut = false; } if (gut) return [yy, hh]; }
+  return [y, h];
+}
 export function deckfarbe(d, liv, x, y, L, R) { let c = d.lack.grund || 0; for (const e of d.lack.ebenen) if (e.P) { const P = umriss(e, L, R); let n = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) n = !n; if (n) c = e.c; } return farben(liv)[c]; }
 // Schriftzug so weit nach hinten rücken, dass er nicht ins Cockpit ragt
 export const schriftX = (e, s, h, L, vorn) => Math.max(e.x * L, vorn + breite(s, e.k) * h / 2);

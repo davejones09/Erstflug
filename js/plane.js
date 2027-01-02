@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { buildHeli } from './heli.js';
 import { buildWing } from './nur.js';
 import { nase, scheiben } from './nase.js';
-import { deckfarbe, malRumpf, malZeichen, flossenBild, farben, hell, kannLack } from './lack.js';
+import { deckfarbe, kennPlatz, malRumpf, malZeichen, flossenBild, farben, hell, kannLack } from './lack.js';
 import { kurve, abnehmen, passen, querschnitt, rumpfForm, fluegelForm, heckForm, formArt, fluegelArt } from './kurve.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
@@ -190,7 +190,9 @@ function paint(d, liv, primed, F) {
     if (d.h2 && !primed && !small) { const a = F.cabEnd - .6, b = Math.min(L * .84, a + Math.max(2, L * .1)); for (let i = 0; i < 3; i++) fill([[a + i * .55, 9], [a + .3 + i * .55, 9], [a + .3 + i * .55, -9], [a + i * .55, -9]], '#7fc4e0', .36, 0); void b; }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
-    if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; if (d.lack && !mono) { malZeichen(LM, d, liv); text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .24, hell(deckfarbe(d, liv, x, y, L, R)) > .55 ? '#1d2226' : '#f7f6f0'); } else text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
+    if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : F.dd ? clamp(F.cabEnd + R * .6, L * .74, L * .82) : L * .74, y0 = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; let y = y0; if (d.lack && !mono) { malZeichen(LM, d, liv); const [yy, hh] = kennPlatz(d, liv, x, y0, small ? R * .3 : R * .24, L, R, F.at(x), small || F.cabEnd < x - 1.2); y = yy; text(liv.reg || 'EF-001', x, y, hh, hell(deckfarbe(d, liv, x, y, L, R)) > .55 ? '#1d2226' : '#f7f6f0'); } else if (small && !mono) { // mittig in den Farbstreifen, der nach hinten schmaler wird und ansteigt
+        const w = R * .4, e = F.end, o = a => lerp(R * .2, e + R * .2, (a - F.rear) / (L * .86 - F.rear)), u = a => lerp(-R * .22, e * .6 - R * .1, (a - F.rear) / (L * .8 - F.rear)), top = Math.min(o(x - w), o(x + w)), bot = Math.max(u(x - w), u(x + w)); text(liv.reg || 'EF-001', x, (top + bot) / 2, Math.min(R * .3, Math.max(R * .14, (top - bot) * .72)), '#fff');
+      } else text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
       if (!small && !mono && !d.lack) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.dd ? F.floor + 4.75 : F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
