@@ -42,6 +42,7 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/werkstatt.js` | Formwerkstatt: Bauplan zum Ziehen für Rumpf, Flügel und Leitwerk |
 | `js/heli.js` | Hubschrauber aus dem Entwurf in 3D |
 | `js/team.js` | Führungskräfte: Bewerber, Charakter, Wirkung und abgegebene Aufgaben |
+| `js/anspruch.js` | Was Kunden in welchem Jahrzehnt erwarten und wie Muster dadurch veralten |
 | `js/motor.js` | Triebwerkssparte: Kreisprozess, Prüfstand, Verkauf |
 | `js/engine3d.js` | Triebwerk als 3D-Schnittmodell |
 | `js/map.js` | Live-Karte |
