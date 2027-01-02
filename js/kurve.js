@@ -1,6 +1,7 @@
 // Formkurven der Formwerkstatt: Punkte mit Griffen (kubische Bézierkurven), ohne 3D-Abhängigkeit, damit auch die Simulation rechnen kann.
 // Punkt: [x, y, ax, ay, bx, by, ecke] mit a = Griff nach vorn (x <= 0), b = Griff nach hinten (x >= 0).
 // Rumpf: x und y in Rumpfradien. Flügel und Leitwerk: x = 0 (Wurzel) .. 1 (Spitze), y in Flächentiefen.
+import { nasenmotor } from './anordnung.js';
 import { ENGINES } from './data.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, r4 = v => Math.round(v * 1e4) / 1e4;
 const bz = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
@@ -40,7 +41,7 @@ export function passen(F, l) {
 export const querschnitt = Q => x => { const n = Q.length; if (x <= Q[0][0]) return Q[0].slice(1); if (x >= Q[n - 1][0]) return Q[n - 1].slice(1); let i = 0; while (x > Q[i + 1][0]) i++; let t = (x - Q[i][0]) / (Q[i + 1][0] - Q[i][0]); t = t * t * (3 - 2 * t); return [1, 2, 3].map(k => lerp(Q[i][k], Q[i + 1][k], t)); };
 
 /* ---------- Gehört die Form noch zu diesem Entwurf? ---------- */
-export const formArt = d => { const E = ENGINES[d.engine] || {}; return [E.type === 'jet' && d.engPos === 'rumpf' ? 'j' + (d.intake === 'seite' ? 's' : 'n') : d.dia < 1.5 ? 'k' : 'g', d.engCount > 1 ? 2 : 1, d.delta && E.type === 'jet' ? 'd' : '', d.buckel && !d.doppel && d.dia >= 4.8 ? 'b' : '', d.doppel && d.dia >= 6 ? 'z' : ''].join(''); };
+export const formArt = d => { const E = ENGINES[d.engine] || {}; return [E.type === 'jet' && d.engPos === 'rumpf' ? 'j' + (d.intake === 'seite' ? 's' : 'n') : d.dia < 1.5 ? 'k' : 'g', nasenmotor(d) ? 1 : 2, d.delta && E.type === 'jet' ? 'd' : '', d.buckel && !d.doppel && d.dia >= 4.8 ? 'b' : '', d.doppel && d.dia >= 6 ? 'z' : ''].join(''); };
 export const fluegelArt = d => d.delta && ENGINES[d.engine]?.type === 'jet' ? 'd' : 'n';
 export const rumpfForm = d => d.form && !d.heli && !d.nur && d.form.k === formArt(d) ? d.form : null;
 export const fluegelForm = d => d.flf && !d.heli && !d.nur && d.flf.k === fluegelArt(d) ? d.flf : null;

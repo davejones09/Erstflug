@@ -1,4 +1,5 @@
 // Formwerkstatt: Bauplan zum Ziehen. Jede Linie des Flugzeugs besteht aus Punkten mit Griffen.
+import { nasenmotor } from './anordnung.js';
 import { kurve, weich, teilen, passen, querschnitt, rumpfForm, fluegelForm, heckForm } from './kurve.js';
 import { rumpfStart, fluegelStart, heckStart, zeichenMass } from './plane.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), r4 = v => Math.round(v * 1e4) / 1e4, T = { seite: 'Seite', oben: 'Von oben', schnitt: 'Querschnitt', fluegel: 'Flügel', vorn: 'Flügel von vorn', seitenl: 'Seitenleitwerk', hoehenl: 'Höhenleitwerk' };
@@ -30,7 +31,7 @@ export class Werkstatt {
   mass() { const { F, w, h } = zeichenMass(this.d); this.F = F; this.w = w; this.h = h; }
   // Linien dieser Ansicht: P = Punkte, zu = Formwert -> Meter (rechts, oben), von = zurück, y = erlaubter Bereich
   linien() {
-    const { d, w, h } = this, R = d.dia / 2, f = d.form, jn = f.k[0] === 'j', rumpf = { zu: (x, y) => [-x * R, y * R], von: (u, v) => [-u / R, v / R] }, fest = jn ? 3 : f.k[0] === 'k' && d.engCount === 1 ? 1 : 0;
+    const { d, w, h } = this, R = d.dia / 2, f = d.form, jn = f.k[0] === 'j', rumpf = { zu: (x, y) => [-x * R, y * R], von: (u, v) => [-u / R, v / R] }, fest = jn ? 3 : f.k[0] === 'k' && nasenmotor(d) ? 1 : 0;
     if (this.tab === 'seite') return [{ id: 'top', P: f.top, O: f.o.top, y: [-1, 2.4], fest, ...rumpf }, { id: 'bot', P: f.bot, O: f.o.bot, y: [-2, 1.2], fest, ...rumpf }];
     if (this.tab === 'oben') return [{ id: 'wid', P: f.wid, O: f.o.wid, y: [0, 1.6], fest, spiegel: 1, ...rumpf }];
     const ch = d.chord; if (this.tab === 'fluegel') { const m = { zu: (q, y) => [q * w.half, -w.tan * q - y * ch], von: (u, v) => { const q = u / w.half; return [q, (-v - w.tan * q) / ch]; } }; return [{ id: 'v', P: d.flf.v, O: d.flf.o.v, y: [-3, 4], ...m }, { id: 'h', P: d.flf.h, O: d.flf.o.h, y: [-3, 4], ...m }]; }
@@ -121,7 +122,7 @@ export class Werkstatt {
     if (f === 'tab') return this.ansicht(v); if (f === 'close') return this.close(); if (f === 'undo') return this.si > 0 && this.laden(this.si - 1); if (f === 'redo') return this.si < this.st.length - 1 && this.laden(this.si + 1);
     if (f === 'balance') { this.on.balance(); return this.fertig(false); }
     if (f === 'zoom') { this.ganz(v); return this.malen(); } if (f === 'plus' || f === 'minus') { const [W, H] = this.rect(); return this.zoomen(f === 'plus' ? 1.4 : 1 / 1.4, W / 2, H / 2); } if (f === 'orig') { this.orig = !this.orig; this.malen(); return this.leiste(); }
-    if (f === 'rund' && l) { weich(l.P, w.i); if (w.i === 0 && ['top', 'bot', 'wid'].includes(l.id) && d.form.k[0] === 'g' && d.engCount > 1) { const q = l.P[1]; l.P[0][4] = 0; l.P[0][5] = (q[1] - l.P[0][1]) * .55; } l.P[w.i] = l.P[w.i].map(r4); return this.fertig(); }
+    if (f === 'rund' && l) { weich(l.P, w.i); if (w.i === 0 && ['top', 'bot', 'wid'].includes(l.id) && d.form.k[0] === 'g' && !nasenmotor(d)) { const q = l.P[1]; l.P[0][4] = 0; l.P[0][5] = (q[1] - l.P[0][1]) * .55; } l.P[w.i] = l.P[w.i].map(r4); return this.fertig(); }
     if (f === 'ecke' && l) { const p = l.P[w.i]; if (!p[6]) { p[6] = 1; const a = l.P[w.i - 1], b = l.P[w.i + 1]; if (a) { p[2] = r4((a[0] - p[0]) / 3); p[3] = r4((a[1] - p[1]) / 3); } if (b) { p[4] = r4((b[0] - p[0]) / 3); p[5] = r4((b[1] - p[1]) / 3); } } return this.fertig(); }
     if (f === 'weg') { if (!l || w.i === 0 || w.i === l.P.length - 1) return; l.P.splice(w.i, 1); this.wahl = null; return this.fertig(); }
     if (f === 'schnitt') { this.q = +v; this.wahl = null; this.malen(); return this.leiste(); } if (f === 'mehr') { const Q = d.form.quer, i = Math.min(this.q, Q.length - 2), x = (Q[i][0] + Q[i + 1][0]) / 2; if (Q.length >= 12) return; Q.splice(i + 1, 0, [x, ...querschnitt(Q)(x)].map(r4)); this.q = i + 1; return this.fertig(); } if (f === 'weniger') { const Q = d.form.quer; if (Q.length < 3) return; Q.splice(this.q, 1); this.q = Math.min(this.q, Q.length - 1); return this.fertig(); }

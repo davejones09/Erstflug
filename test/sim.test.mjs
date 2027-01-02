@@ -217,3 +217,19 @@ console.log('OK Führungskräfte');
   for (let y = 1950; y < 2030; y += 7) for (const seg of ['busch', 'insel']) for (let s = 0; s < 8; s++) assert.equal(G.computeStats(G.rivalDesign({ seg, y, s: s * 977 + y }), S).block.length, 0, seg + y);
 }
 console.log('OK Wasserflugzeuge');
+
+/* ---------- Triebwerke und Fahrwerk frei anordnen ---------- */
+{
+  const An = await import('../js/anordnung.js'), { film, uebergabe } = await import('../js/flug.js'), S = G.newGame({ name: 'A', loc: 'mitte', diff: 'normal', seed: 4 }); S.cash = 9e9; S.day = 18 * 365; for (const k of Object.keys(D.RESEARCH)) S.research.done[k] = 1;
+  const bau = (p, o) => { const d = Object.assign(G.fresh(p), o); if (d.mot) An.anpassen(d); d.mats = { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' }; d.wx = G.autoBalance(d, S); return [d, G.computeStats(d, S)]; };
+  // Übernommene Anordnung rechnet fast wie die feste
+  for (const p of ['schule', 'linie', 'regiojet', 'kurzjet', 'langjet']) { const [d, a] = bau(p, {}), [, b] = bau(p, { mot: An.ausNorm(d) }); assert.ok(Math.abs(a.mtow / b.mtow - 1) < .01 && Math.abs(a.range / b.range - 1) < .02, p); assert.equal(b.block.length, 0, p); }
+  const M = { dc3: ['linie', { len: 19.5, dia: 2.3, span: 29, chord: 3, seats: 21, fw: { t: 'sporn', x: 0, z: 0 }, mot: { n: 0, f: [.24], o: false, h: 0, s: 0 } }, 2], ju52: ['linie', { len: 17, dia: 1.9, span: 27, chord: 3, seats: 16, fw: { t: 'sporn', x: 0, z: 0 }, mot: { n: 1, f: [.3], o: false, h: 0, s: 0 } }, 3], md11: ['grossraum', { mot: { n: 0, f: [.34], o: false, h: 0, s: 2 } }, 3], acht: ['langjet', { mot: { n: 0, f: [.22, .4, .58, .76], o: false, h: 0, s: 0 } }, 8], sport: ['schule', { fw: { t: 'sporn', x: 0, z: 0 } }, 1] };
+  for (const [n, [p, o, z]] of Object.entries(M)) { const [d, s] = bau(p, o); console.log(n, d.engCount, s.runway, Math.round(s.range), s.margin | 0, s.rad?.toFixed(2)); assert.equal(d.engCount, z); assert.equal(s.block.length, 0, n + s.block); assert.ok(!s.warns.some(w => ['fahrwerk', 'schwerpunkt'].includes(w.id)), n);
+    const sp = d.fw ? .16 : 0, dist = d.len * .55, u = { len: d.len, span: d.span, ground: d.dia * .5 + 1, gearZ: d.span * .1, gearX: [.4, .4 + (sp ? -dist : d.len * .35)], belly: d.dia / 2, sporn: sp, jet: s.jet };
+    for (const [t, w, r] of [['erstflug', 'klar', 'ok'], ['abbruch', 'klar', 'ok'], ['regen', 'regen', 'flaw'], ['erstflug', 'klar', 'grounded'], ['erstflug', 'klar', 'crash']]) for (let sd = 1; sd < 8; sd++) { const f = film(d, s, u, t, w, r, sd); for (const q of f.S) { assert.ok(q.B.every(b => b.every(Number.isFinite) && Math.abs(b[3]) < .7), `${n} ${t} ${q.art}`); if (q.art === 'start') assert.ok(q.ev.some(e => e[0] === 'ab'), `${n} ${t} hebt ab`); if (q.art === 'landung') assert.ok(q.ev.some(e => e[0] === 'auf'), n); } }
+    assert.ok(uebergabe(d, s, u, 'klar', 3, { x: 0, tor: 16, bahn: 92 }).S.every(q => q.B.every(b => b.every(Number.isFinite)))); }
+  const id = (o, p = 'linie') => bau(p, o)[1].warns.map(w => w.id), bl = (o, p = 'linie') => bau(p, o)[1].block.length;
+  assert.ok(id({ fw: { t: 'sporn', x: 2, z: 0 } }).includes('fahrwerk')); assert.ok(id({ fw: { t: 'bug', x: -2, z: 0 } }).includes('fahrwerk')); assert.ok(id({ fw: { t: 'bug', x: 0, z: -1 } }).includes('spur')); assert.ok(bl({ mot: { n: 0, f: [.1], h: 0, s: 0 } })); assert.ok(bl({ mot: { n: 0, f: [.4, .45], h: 0, s: 0 } })); assert.ok(bl({ mot: { n: 0, f: [], h: 0, s: 0 } }));
+}
+console.log('OK Anordnung');

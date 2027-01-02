@@ -2,6 +2,7 @@
 import { rumpfWerte, fluegelWerte, heckWerte } from './kurve.js';
 import * as D from './data.js';
 import { wirkung, teamTag, lohn, abgegeben } from './team.js';
+import { anzahl, eigenMot, fahrwerk, motorFehler, motorLage, nasenmotor, radLage } from './anordnung.js';
 import { motorDay, motorMonth, registerEngines } from './motor.js';
 export const yearOf = S => D.START_YEAR + (S ? (S.day + 59) / 365.25 : 0);
 
@@ -83,13 +84,13 @@ export function computeStats(d, S) {
   const inb = jet && d.engPos === 'rumpf', ab = inb && d.ab && has(S, 'nachbrenner'); if (d.mil === 'see') cabin += 420; if (inb) cabin += d.mil === 'jaeger' ? 1100 : 260;
   if (h2) cabin += 60; const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
   cabin += d.seats * (wi.mass || 0) + (dr.mass || 0);
-  const ws = d.wasser || null, kl = D.KLAPPEN[klappenArt(d, S)]; let mtow = 1200, m = {};
+  const ws = d.wasser || null, fw = fahrwerk(d), sporn = fw?.t === 'sporn', mo = eigenMot(d), kl = D.KLAPPEN[klappenArt(d, S)]; let mtow = 1200, m = {};
   for (let i = 0; i < 14; i++) {
     const k = Math.pow(mtow / 1000, .22), xl = Math.max(1, mtow / 20000);
     m.fluegel = 6 * area * Math.sqrt(AR / 7) * k * M[d.mats.fluegel].mass * (1 + d.sweep * .006) * (d.wingPos === 'hoch' ? .94 : 1) + (d.winglets ? 9 + area * .2 : 0); m.fluegel *= xl ** .38 * kl.m;
     m.rumpf = 6.1 * wet * k * M[d.mats.rumpf].mass * (1 + D.CARGO[d.door].f * .025) * (press ? 1.09 : 1) * xl ** .08 * (d.buckel ? 1.05 : 1) * (delta ? 1.12 : 1);
     m.leitwerk = 5.4 * tailA * k * M[d.mats.leitwerk].mass * (d.tailType === 'T' ? 1.16 : 1);
-    m.gear = mtow * (!ws ? (d.retract ? .06 : .046) : (ws === 'boot' ? .024 : .1) + (d.amph ? .046 : 0)); if (ws === 'boot') m.rumpf *= 1.16;
+    m.gear = mtow * (!ws ? (d.retract ? .06 : .046) * (sporn ? .84 : 1) : (ws === 'boot' ? .024 : .1) + (d.amph ? .046 : 0)); if (ws === 'boot') m.rumpf *= 1.16;
     m.sys = Math.max(0, mtow - 15000) * .09; m.oew = m.fluegel + m.rumpf + m.leitwerk + m.gear + eng + cabin + m.sys;
     mtow = m.oew + pax + bags + fuelKg + cargo;
   }
@@ -97,7 +98,7 @@ export function computeStats(d, S) {
   const noseF = 1.12 - .16 * d.nose, tailF = 1.07 - .1 * d.tail, fineness = d.len / d.dia;
   const fat = fineness < 5.5 ? 1 + (5.5 - fineness) * .09 : 1;
   const f = (area * .0088 * (1 - d.sweep * .004) + wet * .0046 * noseF * tailF * fat * (fr ? fr.flow : 1) + tailA * .0086 * (d.tailType === 'V' ? .88 : 1)) * smooth
-    + (ws === 'boot' ? .05 + wet * .0009 + mtow * .000012 : ws ? .2 + mtow * .00007 : d.retract ? .012 : .11 + mtow * .000045) + n * (inb ? .035 : jet ? .05 + .06 * E.dia ** 2 : tp ? .04 : .045) + (d.wingPos === 'hoch' ? .03 : 0) + .02;
+    + (ws === 'boot' ? .05 + wet * .0009 + mtow * .000012 : ws ? .2 + mtow * .00007 : d.retract ? .012 : (.11 + mtow * .000045) * (sporn ? .84 : 1)) + n * (inb ? .035 : jet ? .05 + .06 * E.dia ** 2 : tp ? .04 : .045) + (d.wingPos === 'hoch' ? .03 : 0) + .02;
   const e = .76 * (d.winglets ? 1.09 : 1), W = mtow * g;
   const speedAt = (P, rho) => { let v = 60; for (let i = 0; i < 24; i++) { const ind = 2 * W * W / (rho * d.span * d.span * Math.PI * e * v); v = lerp(v, Math.cbrt(Math.max(1, P * 780 - ind) / (.5 * rho * f)), .5); } return v; };
   // Jets: Schub gegen Widerstand, begrenzt durch die kritische Machzahl
@@ -113,7 +114,7 @@ export function computeStats(d, S) {
   const cl = (1.5 + kl.auf + (wide ? .7 : 0)) * Math.cos(d.sweep * Math.PI / 180) ** 1.4 * (delta ? .62 : 1);
   const vs = Math.sqrt(2 * W / (rho * area * cl)), thrust = jet ? T0 * (ab ? 1.35 : .93) : kw * 600 / (vs * .85);
   const roll = 1.44 * W * W / (g * rho * area * cl * thrust);
-  const to = roll * 1.5 + 110, ld = vs * vs * .44 + 130;
+  const to = (roll * 1.5 + 110) * (sporn ? .96 : 1), ld = (vs * vs * .44 + 130) * (sporn ? 1.08 : 1);
   // Auf dem Wasser bremst der Widerstand, bis das Flugzeug über die Stufe kommt
   const tw = thrust / W, ueber = tw - .125, wasser = ws ? Math.round(Math.max(1.44 * W / (g * rho * area * cl * Math.max(.03, ueber)) * 1.35 + 120, vs * vs * .5 + 140) * 1.1 / 10) * 10 : 0;
   const runway = ws && !d.amph ? wasser : Math.round(Math.max(to, ld) * 1.15 / 10) * 10;
@@ -121,7 +122,7 @@ export function computeStats(d, S) {
 
   // Schwerpunkt: Anteil der Flügeltiefe, 5–32 % Reserve ist gut
   const L = d.len, xw = d.wx * L + (delta ? .72 : .22) * d.chord + (ff ? ff.X * d.chord : 0) + Math.tan((ff ? sw0 : d.sweep) * Math.PI / 180) * d.span * .2;
-  const xe = inb ? .66 * L : n === 1 ? .07 * L : jet && d.engPos !== 'fluegel' ? .76 * L : d.wx * L - .25;
+  const xe = mo ? motorLage(d, mo, Math.tan((ff ? sw0 : d.sweep) * Math.PI / 180)) : inb ? .66 * L : n === 1 ? .07 * L : jet && d.engPos !== 'fluegel' ? .76 * L : d.wx * L - .25;
   const xs = [[m.rumpf, (dd ? .52 : wide ? .47 : .44) * L], [m.fluegel + m.gear, xw + .16 * d.chord], [m.leitwerk, .93 * L], [eng, xe], [cabin + pax + m.sys, (inb ? .46 : dd ? .55 : wide ? .5 : .4) * L], [bags + cargo, (wide ? .52 : .58) * L], [fuelKg, xw + .1 * d.chord]];
   const cg = xs.reduce((a, [q, x]) => a + q * x, 0) / xs.reduce((a, [q]) => a + q, 0);
   const np = d.nur ? xw + .3 * d.chord : delta ? xw + .16 * d.chord : xw + .42 * tailA * (.93 * L - xw) / area;
@@ -140,7 +141,7 @@ export function computeStats(d, S) {
   const cost100 = burn * (h2 ? .17 : .55) + (el ? d.fuel * .006 : 0) + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
   const freeCargo = cargo;
 
-  const warns = [], block = [];
+  const warns = [], block = []; let rad = null;
   if (cabinNeed > cabinHave + .01) block.push(`Kabine passt nicht: ${fx(cabinNeed - cabinHave, 1)} m Rumpf fehlen`);
   if (cc && !d.seats === false && cc.wc * 55 < d.seats) warns.push({ id: 'wc', t: `Zu wenige Toiletten: eine für ${Math.round(d.seats / Math.max(1, cc.wc))} Leute` });
   if (d.h2 && el) block.push('Elektromotoren brauchen keinen Wasserstofftank');
@@ -153,6 +154,12 @@ export function computeStats(d, S) {
   if (margin < 5) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Schwerpunkt zu weit hinten: instabil' });
   if (margin > 34) warns.push({ id: 'schwerpunkt', bad: 1, t: 'Schwerpunkt zu weit vorn: kopflastig' });
   if (mtow > limit) warns.push({ id: 'struktur', bad: 1, t: `Material nur bis ${Math.round(limit)} kg ausgelegt` });
+  if (fw) { // Räder und Schwerpunkt: Bugrad braucht das Hauptfahrwerk dahinter, Spornrad davor
+    const mx = radLage(d, d.wx * L, Math.tan((ff ? sw0 : d.sweep) * Math.PI / 180)), ab = (mx - cg) / d.chord; rad = ab;
+    if (sporn) { if (ab > -.1) warns.push({ id: 'fahrwerk', bad: 1, t: 'Überschlägt sich beim Bremsen: Hauptfahrwerk weiter nach vorn' }); else if (ab < -1.1) warns.push({ id: 'fahrwerk', bad: 1, t: 'Das Heck ist zu schwer zum Anheben: Hauptfahrwerk weiter nach hinten' }); }
+    else if (ab < .04) warns.push({ id: 'fahrwerk', bad: 1, t: 'Kippt am Boden auf das Heck: Hauptfahrwerk weiter nach hinten' }); else if (ab > 1.1) warns.push({ id: 'fahrwerk', bad: 1, t: 'Die Nase kommt beim Start nicht hoch: Hauptfahrwerk weiter nach vorn' });
+    if ((fw.z || 0) < -d.dia * .22) warns.push({ id: 'spur', bad: 1, t: 'Sehr schmale Spur: kippelt in Kurven und bei Seitenwind' });
+  }
   if (AR > 12) warns.push({ id: 'struktur', bad: 1, t: 'Flügel sehr schlank: biegt sich stark' });
   if (climb < .6) warns.push({ id: 'power', bad: 1, t: 'Zu wenig Leistung: hebt kaum ab' });
   else if (climb < 2) warns.push({ id: 'steigen', t: 'Steigt nur sehr langsam' });
@@ -164,7 +171,7 @@ export function computeStats(d, S) {
     if (jet) block.push('Wasserflugzeuge brauchen Propeller: Düsen saugen die Gischt an');
     if (ws === 'schwimmer' && mtow > 9000) block.push('Schwimmer tragen höchstens 9 t. Nimm ein Flugboot');
     if (ws === 'boot') {
-      if (d.wingPos !== 'hoch') block.push('Ein Flugboot braucht den Flügel oben am Rumpf'); if (n < 2) block.push('Ein Flugboot braucht Motoren am Flügel, nicht in der Nase');
+      if (d.wingPos !== 'hoch') block.push('Ein Flugboot braucht den Flügel oben am Rumpf'); if (n < 2 || mo?.n) block.push('Ein Flugboot braucht Motoren am Flügel, nicht in der Nase');
       if (d.dia < 1.5) block.push('Ein Bootsrumpf braucht mindestens 1,50 m Durchmesser'); else if (!jet && n > 1 && d.dia * .9 < prop + .2) block.push(`Die Propeller schlagen ins Wasser: Der Rumpf braucht ${fx(Math.ceil((prop + .2) / .9 * 20) / 20, 2)} m Durchmesser`);
       if (d.door > 2) block.push('Rampen und Luken im Bauch sind beim Flugboot nicht dicht');
     }
@@ -174,9 +181,9 @@ export function computeStats(d, S) {
   if (inb && n > 1) block.push('Im Rumpf ist nur Platz für ein Triebwerk');
   if (inb && E.dia > d.dia * .86) block.push('Das Triebwerk ist zu dick für diesen Rumpf');
   if (inb && d.dia > 1.5) block.push('Mit Triebwerk im Rumpf geht höchstens 1,50 m Durchmesser');
-  if (!jet && n === 3) block.push('Drei Triebwerke gehen nur mit Jets');
-  if (!jet && n > 1 && d.span / 2 < d.dia / 2 + E.prop * (n / 2) + .8 + (n === 4 ? .5 : 0)) block.push('Flügel zu kurz für die Propeller');
-  return { jet, tp, area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, wasser, climb: ws && ueber < .035 ? Math.min(climb, .4) : climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
+  if (mo) { block.push(...motorFehler(d, mo)); if (Math.max(0, ...mo.f) > .72) warns.push({ id: 'aussen', t: 'Motor weit außen: Fällt er aus, zieht das Flugzeug stark zur Seite' }); } else if (!jet && n === 3) block.push('Drei Triebwerke gehen nur mit Jets');
+  if (!mo && !jet && n > 1 && d.span / 2 < d.dia / 2 + E.prop * (n / 2) + .8 + (n === 4 ? .5 : 0)) block.push('Flügel zu kurz für die Propeller');
+  return { jet, tp, area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, wasser, rad, climb: ws && ueber < .035 ? Math.min(climb, .4) : climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
     matTotal, labor, life, noise, flow: fr ? 1 / fr.flow : 1, eigen: fr ? clamp(fr.eigen * clamp(1.6 - fr.flow * .8, 0, 1) + (ff || fh ? .15 : 0), 0, 1) : 0, hour: cost100, seatKm: cost100 / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
 }
 export const fx = (v, n = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -271,7 +278,7 @@ function baseValue(seg, d, s, S) {
   if (d.seats < 6 || d.seats > 24 || d.cockpit < 1) return 0;
   let v = d.seats * 6900 + s.freeCargo * (30 + D.CARGO[d.door].f * 7 + (dr.load || 0)) + 9000;
   v *= clamp(1.32 - s.seatKm * .042, .55, 1.2); v *= clamp(.7 + s.range / 2600, .7, 1.15); v *= .76 + .24 * life; v *= clamp(.72 + s.cruise / 1150, .85, 1.1);
-  if (d.engCount === 1) v *= .72; if (d.cockpit > 1) v *= 1.08; if (d.comfort === 0) v *= .93;
+  if (d.engCount === 1) v *= .72; else if (d.engCount === 3 && nasenmotor(d)) v *= 1.03; if (d.cockpit > 1) v *= 1.08; if (d.comfort === 0) v *= .93;
   return v * k;
 }
 
@@ -332,6 +339,7 @@ function rollFlaws(S, m) {
   if (m.d.heli) for (const [k, p] of [['schwingung', .34], ['getriebe', .22], ['heckrotor', m.d.heli === 'heck' ? .25 : 0]]) if (rnd(S) < p - relief) ids.add(k);
   for (const k of ['kuehlung', 'flattern', 'trudeln', 'bremsen', 'blendung', 'undicht', 'vereisung']) if (rnd(S) < (.27 - relief + (k === 'flattern' && m.d.tailType !== 'std' ? .1 : 0)) * mg) ids.add(k);
   if (built(S, 'pruef')) for (const f of [...ids]) if (!m.s.warns.some(w => w.id === f) && rnd(S) < .5) ids.delete(f);
+  if (fahrwerk(m.d)?.t === 'sporn' && rnd(S) < (.34 - relief) * mg) ids.add('ausbruch');
   if (m.d.wasser) for (const [k, p] of [['stampfen', .32], ['gischt', .26], ['leck', .24]]) if (rnd(S) < (p - relief) * mg) ids.add(k);
   if (m.d.heli) { ids.delete('flattern'); ids.delete('flamme'); }
   m.flaws = [...ids].filter(f => testsOf(m).includes(D.FLAWS[f].test));
