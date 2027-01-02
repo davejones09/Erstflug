@@ -173,3 +173,14 @@ console.log('OK Hubschrauber');
   show('kurzjet 2032', G.fresh('kurzjet')); show('doppel 2032', G.fresh('doppel'));
 }
 console.log('OK Zukunft');
+
+/* ---------- Landeklappen ---------- */
+{
+  const S = G.newGame({ name: 'K', loc: 'mitte', diff: 'normal', seed: 3 });
+  for (const p of ['schule', 'linie', 'regiojet', 'kurzjet', 'langjet', 'grossraum']) {
+    const r = Object.keys(D.KLAPPEN).map(klappen => G.computeStats({ ...G.fresh(p), klappen }, S)); console.log(p, r.map(s => `${s.runway} m, ${s.oew} kg, ${s.matTotal} Kr, ${s.range | 0} km`).join(' | '));
+    assert.ok(r[0].runway > r[1].runway && r[1].runway > r[2].runway && r[0].oew < r[1].oew && r[1].oew < r[2].oew && r[0].matTotal < r[1].matTotal && r[1].matTotal < r[2].matTotal, p);
+  }
+  const d = G.fresh('linie'); assert.equal(G.klappenArt(d, S), 'einfach'); S.research.done.klappen = 1; assert.equal(G.klappenArt(d, S), 'spalt'); S.cash = 1e7; d.name = 'K'; d.wx = G.autoBalance(d, S); assert.equal(G.startProject(S, d), null); assert.equal(S.models[0].d.klappen, 'spalt');
+}
+console.log('OK Klappen');

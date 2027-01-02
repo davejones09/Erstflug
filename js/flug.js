@@ -86,7 +86,7 @@ function heli(k, wetter, seed, sz, T, o) {
   return { B, ev, T };
 }
 function flieger(k, wetter, seed, name, T, o, init) {
-  k = { ...k }; const c = new Zelle(k, wetter, seed, init), f = SZ[name](c, o), B = []; if (o.stoer) c.stoer = o.stoer; for (let i = 0; c.t <= T; i++) { f(); c.schritt(); if (i % RATE === 0) B.push([c.x, c.y, c.z, c.th, c.ph, c.ps, c.v, c.rev ? .55 : c.gas, c.gear, c.boden]); if (c.v < .3 && c.t > 3 && name !== 'start' && T - c.t > 1.5) T = c.t + 1.5; } return { B, ev: c.ev, T: (B.length - 1) * RATE * H };
+  k = { ...k }; const c = new Zelle(k, wetter, seed, init), f = SZ[name](c, o), B = []; if (o.stoer) c.stoer = o.stoer; for (let i = 0; c.t <= T; i++) { f(); c.schritt(); if (i % RATE === 0) B.push([c.x, c.y, c.z, c.th, c.ph, c.ps, c.v, c.rev ? .55 : c.gas, c.gear, c.boden, c.flap, c.spoil]); if (c.v < .3 && c.t > 3 && name !== 'start' && T - c.t > 1.5) T = c.t + 1.5; } return { B, ev: c.ev, T: (B.length - 1) * RATE * H };
 }
 // Rollen am Boden: das Bugrad folgt einem Weg, das Hauptfahrwerk läuft in der Spur nach; Nicken und Neigen kommen aus den Federbeinen
 function rollen(k, weg, v, T, o = {}) {

@@ -148,11 +148,13 @@ export class World {
     // Schwerpunkt und Auftriebspunkt
     const mark = (x, c) => { const o = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 4), new THREE.MeshBasicMaterial({ color: c })); o.position.set(x1 - x * d.len, .25, 0); this.dims.add(o); const g = new THREE.BufferGeometry().setFromPoints([V(x1 - x * d.len, 0, 0), V(x1 - x * d.len, p.position.y + d.dia, 0)]); this.dims.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: .7 }))); }; mark(st.cg, 0xffb02e); mark(st.np, 0x7fe3ff);
     { const q = Math.max(d.len, d.span), f = this.studio.fog; f.near = Math.max(50, q * 1.5); f.far = Math.max(130, q * 4); const k = this.key, e = Math.max(25, q * .62); k.position.set(e * .6, e * .95, e * .7); Object.assign(k.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: e * 3.4 }); k.shadow.camera.updateProjectionMatrix(); this.grids.scale.setScalar(q > 40 ? 2 : 1); }
-    if (this.cabOn) p.userData.cabin(true); if (this.doorOn) p.userData.door(true);
+    if (this.cabOn) p.userData.cabin(true); if (this.doorOn) p.userData.door(true); p.userData.klappen?.(this.flapQ || 0);
     if (this.windOn) this.setWind(true);
   }
   // Tür zeigen: Kamera schwenkt auf die linke Seite
   setCabin(on) { this.cabOn = on; if (!this.dp) return; this.dp.userData.cabin(on); if (on) { const u = this.ds, r = u.len; this.fly = { p: V(r * .1, r * .82 + 3, r * .55 + 1), t: V(0, 1, 0) }; } else this.goto('design'); }
+  // Klappen zeigen: Kamera schwenkt hinter den Flügel
+  setFlaps(on, cam = true) { this.flapOn = on; if (!this.dp || !cam) return; if (on) { const u = this.ds, r = Math.max(u.span * .5, u.len * .5) + 3; this.fly = { p: V(-r * 1.15, r * .42 + this.dp.userData.ground * .4, r * 1.0), t: V(-u.len * .06, this.dp.userData.ground * .8, u.span * .16) }; } else this.goto('design'); }
   setDoor(on) { this.doorOn = on; if (!this.dp) return; this.dp.userData.door(!!on); if (on) { const u = this.ds, r = Math.max(u.span * .62, u.len * .85) + 2, x = u.len * .4 - u.len * .55, c = on === 'cargo'; this.fly = c && u && this.ddoor === 5 ? { p: V(u.len * .85, u.len * .22, u.len * .75), t: V(u.len * .2, 2, 0) } : { p: V(x - r * (c ? .55 : .25), r * .28 + 1, c ? r : -r), t: V(x, 1.5, 0) }; } else this.goto('design'); }
   // Triebwerk im Zeichensaal
   setEngine(d, e, liv) { this.clearEngine(); this.en = buildEngine(d, e, liv.color, liv.color2); this.studio.add(this.en); if (this.dp) this.dp.visible = false; this.dims.visible = false; if (this.wind) this.setWind(false); }
@@ -202,7 +204,7 @@ export class World {
   }
 
   /* ---------- Kamera ---------- */
-  goto(mode, now) {
+  goto(mode, now) { if (mode !== 'design') { this.flapOn = false; this.flapQ = 0; this.dp?.userData.klappen?.(0); }
     const st = mode === 'design' || mode === 'engine'; if (mode !== 'engine') this.clearEngine(); this.mode = st ? 'design' : mode; let p, t, d = 20;
     if (mode === 'engine') { const y = this.en ? this.en.position.y : 2; t = V(0, y, 0); p = V(5.6, y + 2.8, 10.2); } else
     if (mode === 'design' && this.ds) { d = Math.max(this.ds.span, this.ds.len) * 1.72; t = V(0, 1.4, 0); p = V(d * .72, d * .42, d * .72); }
@@ -284,6 +286,8 @@ export class World {
     const f = this.flight, g = f.g, u = g.userData; f.t += dt; if (f.t >= f.T) return this.endFlight(); const P = lage(f.film, f.t), w = P.w, s = P.s, t = P.t, neu = P.i !== f.i, pos = V(w[0], w[1], w[2] + RZ), k = f.film.k;
     // Lage: um den Schwerpunkt gedreht, nicht um die Rumpfmitte
     g.rotation.order = 'YZX'; g.rotation.set(w[4], w[5], w[3]); g.position.copy(pos).sub(V(f.cgx, 0, 0).applyEuler(g.rotation)); f.spd = w[6]; f.thr = w[7]; f.boden = w[9] > 0; f.hoch = Math.max(0, w[1] - (s.art === 'bauch' ? k.belly : k.hc)); f.art = s.art; f.w = w; f.ts0 = t; this.szene(f, t, dt); const still = s.art === 'halle' || s.art === 'hand'; u.spin(still ? 0 : f.heli ? .1 + w[7] * .55 : .15 + w[7] * .9); u.gearQ ? u.gearQ(s.art === 'bauch' ? 0 : w[8]) : u.gearUp?.(s.art === 'bauch' || w[8] < .5);
+    // Beim Rollen fahren die Klappen auf Startstellung, im Anflug auf Landestellung
+    u.klappen?.(s.art === 'rollen' ? .5 * smooth(t, 1, 5) : (w[10] || 0) * (s.art === 'landung' ? .5 + .5 * smooth(t, .6, 4.5) : 1), w[11] || 0);
     const fw = V(Math.cos(w[5]), 0, -Math.sin(w[5])), vel = fw.clone().multiplyScalar(w[6]); for (const e of s.ev) if (!neu && e[1] > f.ts && e[1] <= t) { f.ping.push(e); if (e[0] === 'rad' || (e[0] === 'auf' && s.art === 'bauch')) for (const z of [1, -1]) for (let i = 0; i < 4; i++) this.puff(pos.clone().add(V(-k.len * .04 - i * .5, -k.hc + .3, 0)).add(V(0, 0, z * k.zm)), .5 + k.len * .035, s.art === 'bauch' ? 0x8a7a58 : 0xdfe3e4, .55, vel.clone().multiplyScalar(.12 + i * .05)); } f.ts = t;
     if (s.art === 'bauch' && f.boden && w[6] > 4) this.puff(pos.clone().add(V(-k.len * .2, -k.belly + .2, (Math.random() - .5) * k.len * .12)), .9 + k.len * .05, 0x8a7a58, .5, vel.clone().multiplyScalar(.25)); if (s.art === 'not' && t > 2.3 || (s.art === 'bauch' && !f.boden)) if (Math.random() < dt * 26) this.puff(pos.clone().add(V(0, k.hc * .15, 0)), .7 + k.len * .03, 0x2a2b2c, .6, vel.clone().multiplyScalar(.55)); this.puffs(f, dt);
     // Landescheinwerfer: von vorn gesehen hell, im Dunst weithin sichtbar
@@ -319,7 +323,7 @@ export class World {
       if (this.fly) { const k = 1 - Math.exp(-dt * 3.2); this.cam.position.lerp(this.fly.p, k); this.ctl.target.lerp(this.fly.t, k); if (this.cam.position.distanceTo(this.fly.p) < .4) this.fly = null; }
       this.ctl.update(); if (this.cam.position.y < 1) this.cam.position.y = 1;
     }
-    if ((this.mode === 'design' && !this.flight) || this.flight?.bench) { if (this.en && !this.flight) this.en.userData.spin(.02); if (this.flight) { this.r.render(this.studio, this.cam); return; } if (this.dp) this.dp.userData.spin(this.windOn ? .5 : .012); if (this.wind) this.wind.material.uniforms.t.value = t; this.r.render(this.studio, this.cam); return; }
+    if ((this.mode === 'design' && !this.flight) || this.flight?.bench) { if (this.en && !this.flight) this.en.userData.spin(.02); if (this.flight) { this.r.render(this.studio, this.cam); return; } if (this.dp) { this.dp.userData.spin(this.windOn ? .5 : .012); const z = this.flapOn ? 1 : 0, q = this.flapQ || 0; if (q !== z) { this.flapQ = z > q ? Math.min(z, q + dt / 2.4) : Math.max(z, q - dt / 1.8); this.dp.userData.klappen?.(this.flapQ); } } if (this.wind) this.wind.material.uniforms.t.value = t; this.r.render(this.studio, this.cam); return; }
     for (const o of this.pool.values()) { o.g.position.x = L(o.g.position.x, o.tx, C(dt * 1.5, 0, 1)); }
     for (const p of this.people) { const u = p.userData; if (this.walk?.on && u.face) { let q = u.face.a - p.rotation.y; q = Math.atan2(Math.sin(q), Math.cos(q)); p.rotation.y += q * C(dt * 7, 0, 1); continue; } if (u.work) { p.position.y = .1 + Math.abs(Math.sin(t * 2 + u.p)) * .04 * (speed ? 1 : 0); p.rotation.y = Math.sin(t * .5 + u.p) * .8 + (u.z > 0 ? 1.57 : -1.57); } else { const a = t * .22 + u.p; p.position.x = u.x + Math.sin(a) * 6; p.rotation.y = Math.cos(a) > 0 ? 0 : Math.PI; } }
     this.clouds.position.x = (t * 2.2) % 900 - 450; this.sock.rotation.set(0, .3 + Math.sin(t * .7) * .15, -.15 + Math.sin(t * 2) * .06);
