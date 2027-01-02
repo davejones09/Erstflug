@@ -444,3 +444,19 @@ Object.assign(PROFILES, {
 TENDERS.loesch = { name: 'Löschflugzeug der Forstbehörde', prof: 'loesch', wasser: 'boot', from: 1961, qty: [3, 9], days: 900, need: { runway: 1.12, range: .7, cargo: .85 }, text: 'Nach einem schlimmen Waldbrandsommer soll Wasser direkt aus den Seen auf das Feuer.' };
 
 Object.assign(FLAWS, { ausbruch: { name: 'Bricht beim Ausrollen zur Seite aus', test: 'abbruch', fix: 45 }, fahrwerk: { name: 'Fahrwerk sitzt falsch zum Schwerpunkt', test: 'abbruch', fix: 90, severe: 1 }, spur: { name: 'Kippelt auf dem schmalen Fahrwerk', test: 'abbruch', fix: 55 } });
+
+/* ---------- Versuchsflugzeuge ---------- */
+TESTS.grenz = { name: 'Grenzflug', cond: 'klar', days: 3, x: 1, text: 'Vollgas und volle Höhe. Hier fallen Rekorde' };
+Object.assign(PROFILES, {
+  xschnell: { x: 1, name: 'Schnellflieger', text: 'Ein Sitz, ein Strahltriebwerk, gepfeilte Flügel. Jagt den Temporekord.', goal: { seats: 1, range: 900, runway: 1400, price: 0 }, d: { ...PROFILES.jettrainer.d, mil: undefined, paint: undefined, versuch: true, seats: 1, sweep: 35, nose: .9, engine: 'j14' } },
+  xkurz: { x: 1, name: 'Kurzstarter', text: 'Riesige Flügel, starke Motoren, große Klappen. Startet fast aus dem Stand.', goal: { seats: 2, range: 600, runway: 350, price: 0 }, d: { ...PROFILES.linie.d, versuch: true, seats: 2, len: 11, dia: 1.5, span: 19, chord: 2.8, wingPos: 'hoch', engine: 't7', klappen: 'doppel', fuel: 500, cargo: 0, door: 0, cockpit: 1 } },
+  xweit: { x: 1, name: 'Dauerflieger', text: 'Lange, schlanke Flügel und ein Rumpf voller Treibstoff. Fliegt, bis der Pilot einschläft.', goal: { seats: 1, range: 6000, runway: 1500, price: 0 }, d: { ...PROFILES.reise.d, versuch: true, seats: 2, len: 9, span: 17, chord: 1.5, fuel: 1100, cargo: 0, comfort: 0, retract: true } },
+});
+// Weltrekorde der übrigen Welt: [Jahr, Wert]. min = kleiner ist besser
+export const REKORDE = {
+  tempo: { name: 'Höchsttempo', u: 'km/h', k: 'vmax', welt: [[1950, 760], [1955, 930], [1960, 1100], [1970, 1700], [1980, 2250], [2010, 2500]] },
+  weite: { name: 'Größte Reichweite', u: 'km', k: 'range', welt: [[1950, 4200], [1960, 8500], [1970, 12000], [1985, 15000], [2005, 18000], [2040, 20000]] },
+  steigen: { name: 'Schnellstes Steigen', u: 'm/s', k: 'climb', welt: [[1950, 40], [1955, 52], [1960, 62], [1970, 85], [1990, 110]] },
+  kurz: { name: 'Kürzeste Landebahn', u: 'm', k: 'runway', min: 1, text: 'ab 1.500 kg Gewicht', welt: [[1950, 430], [1960, 360], [1975, 310], [2000, 280]] },
+  gross: { name: 'Schwerstes Flugzeug', u: 'kg', k: 'mtow', welt: [[1950, 60000], [1960, 160000], [1970, 360000], [1988, 560000], [2020, 640000]] },
+};

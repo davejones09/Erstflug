@@ -248,3 +248,18 @@ console.log('OK Anordnung');
   const B = G.newGame({ name: 'H', loc: 'mitte', diff: 'normal', seed: 4 }); B.models.push({ ...L, id: 5, retired: false, altw: 0, cert: 0 }); let w = 0, neu = 0; for (let i = 0; i < 36000; i++) { G.tick(B); w += B.inbox.filter(x => /Jahre gekommen|Niemand will/.test(x.title)).length; neu += B.inbox.filter(x => /Neuer Anspruch/.test(x.t)).length; B.inbox = []; B.cash = 1e7; B.red = 0; B.models[0].flaws = []; } console.log('Warnungen', w, 'neue Ansprüche', neu, 'verkauft', B.models[0].sold); assert.ok(w === 2 && neu >= 2);
 }
 console.log('OK Ansprüche');
+
+/* ---------- Versuchsflugzeuge ---------- */
+{
+  const X = await import('../js/versuch.js'), { film } = await import('../js/flug.js'), S = G.newGame({ name: 'V', loc: 'mitte', diff: 'normal', seed: 21 }); S.day = 365 * 2; S.cash = 5e7; S.engineers = 30; S.workers = 40;
+  for (const p of ['xschnell', 'xkurz', 'xweit']) { const d = G.fresh(p), W = X.welt(S, d); d.wx = G.autoBalance(d, W); const s = G.computeStats(d, W); console.log(p, s.vmax | 0, 'km/h', s.range | 0, 'km', s.runway, 'm', s.climb.toFixed(0), 'm/s', s.mtow, 'kg', G.protoCost(s), 'Kr', X.neuland(S, d).join(' '), '| Rekorde:', X.schafft(S, s, d).filter(x => x.neu).map(x => x.k).join(' '), '| Warnung:', s.warns.map(w => w.id).join(' ')); assert.equal(s.block.length, 0, p); assert.ok(s.climb > 1);
+    for (const r of ['ok', 'flaw', 'crash']) assert.ok(film(d, s, { ground: 1.5, len: d.len, span: d.span, wy: .5 }, 'grenz', 'klar', r).S.length > 1); }
+  assert.ok(!S.research.done.strahl); const k0 = JSON.stringify(S.research.done); X.voraus(S); assert.equal(JSON.stringify(S.research.done), k0, 'Spielstand unberührt');
+  let verlust = 0, rek = 0; for (let seed = 1; seed < 25; seed++) { const Q = structuredClone(S); Q.seed = seed * 7919; if ('rng' in Q) Q.rng = seed * 7919; const d = G.fresh('xschnell'); d.name = 'X-1'; d.wx = G.autoBalance(d, X.welt(Q, d)); const vor = G.needOf(Q, 'strahl'); assert.equal(G.startProject(Q, d), null); const m = Q.models[0]; assert.ok(m.neu.includes('strahl'));
+    for (let i = 0; i < 3000 && m.phase !== 'versuch'; i++) { G.tick(Q); Q.inbox = []; Q.cash = 5e7; if (m.phase === 'test' && !m.job) for (const t of G.testsOf(m)) if (!G.canTest(Q, m, t)) { G.planTest(Q, m, t); break; } }
+    assert.equal(m.phase, 'versuch'); assert.ok(G.needOf(Q, 'strahl') / (D.RESEARCH.strahl.effort) < vor / D.RESEARCH.strahl.effort); assert.ok(m.verlust || m.fertig); if (m.verlust) verlust++; else assert.ok(Q.vorwissen.strahl > .1 && Q.vorwissen.strahl <= .55); rek += (m.rekorde || []).length;  assert.equal(Q.inquiries.length, 0);
+    const serie = { ...structuredClone(m.d), versuch: false, warversuch: 1, name: 'Serie' }; assert.match(G.startProject(Q, serie), /erforschen/); }
+  console.log('verloren', verlust, 'von 24, Rekorde', rek); assert.ok(verlust < 14 && rek > 10);
+  S.rekorde = { tempo: { v: 900, name: 'X-1', y: 1952 } }; assert.ok(X.rekord(S, 'tempo').ich); S.day = 365 * 12; assert.ok(!X.rekord(S, 'tempo').ich); const T = []; X.rekordMonat(S, (s, o) => T.push(o)); X.rekordMonat(S, (s, o) => T.push(o)); assert.equal(T.length, 1);
+}
+console.log('OK Versuchsflugzeuge');
