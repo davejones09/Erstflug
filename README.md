@@ -24,6 +24,9 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/nur.js` | Nurflügler in 3D |
 | `js/nase.js` | Nasenformen und Cockpitscheiben nach echten Vorbildern |
 | `js/flug.js` | Flugphysik der Testflüge: Auftrieb, Strömungsabriss, Fahrwerk, Böen, Autopilot, Szenenablauf, Kundenübergabe |
+| `js/himmel.js` | Himmel, Wolken, Sterne, Spiegelungen, Regen und Schneefall als Shader |
+| `js/boden.js` | Nasse und verschneite Flächen, Spuren, Gischt und Jetblast |
+| `js/bild.js` | Nachbearbeitung: Überstrahlen, Tonwerte, Randabdunklung |
 | `js/klappen.js` | Landeklappen und Störklappen am 3D-Flügel |
 | `js/lack.js` | Lackierungen: Farbrollen, Logos, Flossenmuster, Vorlagen |
 | `js/lackiererei.js` | Lackiererei: Editor für die Bemalung |
