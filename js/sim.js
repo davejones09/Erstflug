@@ -397,6 +397,7 @@ function deliver(S, m, q, job = false) {
   const o = S.orders.find(o => o.mid === m.id && !!o.job === !!job && o.done < o.qty); if (!o) { S.stock[m.id] = (S.stock[m.id] || 0) + 1; return; }
   o.done++; const late = S.day > o.due, take = Math.round(o.price * .7 * (late ? .92 : 1)) ;
   const net = Math.round(take * (1 - S.investor)); earn(S, net); S.revenue += o.price; S.delivered++; m.sold++; if (S.fleetList.length < 400) S.fleetList.push({ m: m.id, h: homeCity(S, m) }); m.q = m.q ? lerp(m.q, q, .25) : q;
+  if (o.done === 1) S.inbox.push({ type: 'uebergabe', mid: m.id, cust: o.cust, seg: o.seg, qty: o.qty, neu: m.sold === 1, late });
   S.rep = clamp(S.rep + (late ? -1.5 : .3), 0, 100);
   if (o.done === o.qty) { S.orders = S.orders.filter(x => x !== o); say(S, { type: 'note', kind: late ? 'bad' : 'good', t: `${o.cust} hat ${o.qty > 1 ? 'alle ' + o.qty + ' Flugzeuge' : m.name} erhalten${late ? ', aber zu spät (8 % Abzug)' : ''}.` }); }
   if (S.guide < 7) S.guide = 7;
