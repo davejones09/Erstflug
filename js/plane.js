@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { buildHeli } from './heli.js';
 import { buildWing } from './nur.js';
 import { nase, scheiben } from './nase.js';
+import { deckfarbe, malRumpf, malZeichen, flossenBild, farben, hell, kannLack } from './lack.js';
 import { kurve, abnehmen, passen, querschnitt, rumpfForm, fluegelForm, heckForm, formArt, fluegelArt } from './kurve.js';
 import { ENGINES, CLASSES, PAINTS, abreast, cabinLayout } from './data.js';
 
@@ -122,7 +123,7 @@ function paint(d, liv, primed, F) {
     const round = (x, y, w, h, r) => { const o = []; for (const [cx, cy, a0] of [[x + w - r, y + h - r, 0], [x + r, y + h - r, 1], [x + r, y + r, 2], [x + w - r, y + r, 3]]) for (let i = 0; i <= 4; i++) { const a = (a0 + i / 4) * Math.PI / 2; o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return o; };
     const tint = win === 'dimm' ? '#1d4a63' : '#16242e', glass = pts => { fill(pts, tint, .06, .35); line(pts, 3, 'rgba(15,22,28,.75)'); };
     const seam = x => { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H / 2); g.stroke(); };
-    if (!primed && !mono) {
+    const LM = { g, q, orm, X, Y, W, H, L, R, z, vorn: small ? F.rear || L * .5 : F.ws1 + .5 }; if (!primed && d.lack && !mono) { malRumpf(LM, d, liv); if (small && d.engCount === 1) fill([[0, 9], [F.fw * .96, 9], [F.fw * .96, R * .36], [0, F.at(0).m + R * .22]], hell(farben(liv)[d.lack.grund || 0]) > .5 ? farben(liv)[3] : '#23292d', .6, 0); } else if (!primed && !mono) {
       if (small) {
         const y0 = F.at(0).m, e = F.end;
         fill([[0, y0 + R * .3], [F.fw, R * .2], [F.rear, R * .2], [L * .86, e + R * .2], [L, e + R * .5], [L, e - R * .02], [L * .8, e * .6 - R * .1], [F.rear, -R * .22], [F.fw, -R * .26], [0, y0 - R * .2]], col, .38, 0);
@@ -189,8 +190,8 @@ function paint(d, liv, primed, F) {
     if (d.h2 && !primed && !small) { const a = F.cabEnd - .6, b = Math.min(L * .84, a + Math.max(2, L * .1)); for (let i = 0; i < 3; i++) fill([[a + i * .55, 9], [a + .3 + i * .55, 9], [a + .3 + i * .55, -9], [a + i * .55, -9]], '#7fc4e0', .36, 0); void b; }
     // Schrift, auf beiden Seiten lesbar
     const text = (t, x, y, h, color, font = 700) => { const px = Math.abs(Y(x, y - h / 2) - Y(x, y + h / 2)) / h, k = g; k.save(); k.translate(X(x), Y(x, y)); k.scale((z > 0 ? -1 : 1) * W / L / 100, (z > 0 ? 1 : 1) * px / 100); k.font = `${font} ${h * 140}px "Barlow Condensed", sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillStyle = color; k.fillText(t, 0, 0); k.restore(); };
-    if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
-      if (!small && !mono) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.dd ? F.floor + 4.75 : F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
+    if (!primed && d.mil) { const x = F.fighter ? L * .8 : small ? lerp(F.rear, L, .62) : L * .79; text((liv.reg || 'EF-001').slice(3), x, F.fighter ? R * .1 : F.at(x).m, Math.min(.8, F.at(x).w * .7), d.paint === 'silber' || d.paint === 'orange' ? '#1d2226' : '#f3f2ec'); } else if (!primed) { const x = small ? lerp(F.rear, L, .2) : L * .74, y = small ? lerp(-R * .01, F.end * .8, .2) : mono ? R * .3 : R * .1; if (d.lack && !mono) { malZeichen(LM, d, liv); text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .24, hell(deckfarbe(d, liv, x, y, L, R)) > .55 ? '#1d2226' : '#f7f6f0'); } else text(liv.reg || 'EF-001', x, y, small ? R * .3 : R * .29, '#fff');
+      if (!small && !mono && !d.lack) { if (!d.seats) text('FRACHT', L * .45, R * .1, R * .34, '#fff'); else if (liv.name) text(liv.name.toUpperCase(), L * .42, F.dd ? F.floor + 4.75 : F.big ? Math.max(F.winY + .75, R * .6) : R * .7, Math.min(1.2, R * .26) * Math.min(1, 17 / liv.name.length), col); } }
     ctx.forEach(k => k.restore());
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.CanvasTexture(c2); o.flipY = false;
@@ -264,6 +265,7 @@ export const H = { get AF() { return AF; }, curve, fuselage, loft, rod, mesh, wh
 export function buildPlane(d, liv = {}) {
   if (d.heli) return buildHeli(d, liv); if (d.nur) return buildWing(d, liv);
   liv = { color: '#1f4e79', color2: '#e2582a', ...liv }; if (d.mil) { const b = (PAINTS[d.paint] || PAINTS.grau).base; liv = { ...liv, base: b, name: '', color: b, color2: d.paint === 'silber' ? liv.color2 : b }; }
+  if (d.lack && !kannLack(d)) d = { ...d, lack: null }; const LF = d.lack ? farben(liv) : null, rolle = (k, alt) => LF ? LF[k] : alt;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp' || E.type === 'el', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
   const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group() };
@@ -277,12 +279,12 @@ export function buildPlane(d, liv = {}) {
 
   // Flügel
   const { half, sw, xw, cm, root0, tipK, wy, delta, rootD, fix, leX, wzY, neig } = fluegelMass(d, F);
-  const wingM = skin(d.mats.fluegel, liv.base || null, false, liv.color), wingP = skin(d.mats.fluegel, null, true), wm = [];
+  const wingM = skin(d.mats.fluegel, liv.base || null, false, rolle(d.lack?.spitzen ?? 1, liv.color)), wingP = skin(d.mats.fluegel, null, true), wm = [];
   const clear = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: .2, emissive: c, emissiveIntensity: r });
   for (const z of [1, -1]) {
     const w = mesh(surface(rounded(q => { const f = Math.max(0, 1 - q / .1); return { p: V(leX(q) + f * d.chord * .1, wzY(half * q), z * half * q), c: root0 * fix(q) * (1 + f * .16), n: V(0, Math.cos(neig(q)), -z * Math.sin(neig(q))), t: (delta ? .3 + .35 * q : lerp(1, .78, q)) * (1 + f * .18) }; })), wingM); parts.wings.add(w); wm.push(w);
     const tip = V(leX(1) - root0 * (delta ? .03 : tipK * .35), wzY(half), z * half);
-    if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: liv.color, side: THREE.DoubleSide, roughness: .4 }))); }
+    if (d.winglets) { const c = root0 * tipK * .8; parts.wings.add(mesh(surface([{ p: V(leX(.985), wzY(half) - .01, z * half * .985), c, n: V(0, 0, 1), t: .7 }, { p: V(leX(1) - c * .25, wzY(half) + c * .22, z * (half + c * .16)), c: c * .85, n: V(0, .5, .8), t: .7 }, { p: V(leX(1) - c * .75, wzY(half) + c * 1.15, z * (half + c * .3)), c: c * .42, n: V(0, 0, 1), t: .7 }], true), new THREE.MeshStandardMaterial({ color: rolle(d.lack?.spitzen ?? 1, liv.color), side: THREE.DoubleSide, roughness: .4 }))); }
     const nav = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), clear(z > 0 ? 0x25e060 : 0xff2a2a, 1.6)); nav.scale.set(1.8, .8, .8); nav.position.copy(tip).add(V(.05, .01, 0)); parts.wings.add(nav);
     if (high && small && !twin) { const k = half * .5, x = -xw - d.chord * .34, c = F.at(-x); for (const [dx, r] of [[0, .042], [d.chord * .36, .03]]) parts.wings.add(rod(V(x - dx * .35, c.b + .12, z * c.w * .8), V(x - dx, wzY(k) - .05, z * k), r, steel(), .45)); }
   }
@@ -292,15 +294,15 @@ export function buildPlane(d, liv = {}) {
   const ax = small ? F.roofEnd - .1 : L * .34, ac = F.at(ax); parts.tail.add(rod(V(-ax, ac.t - .02, 0), V(-ax - .18, ac.t + .34, 0), .012, dark()));
 
   // Leitwerk
-  const { tE, th, tc, fc, te, yb, H, fC, fX, sC, sX } = heckMass(d, F, delta), eigenH = heckForm(d), tM = skin(d.mats.leitwerk, liv.base || null, false, liv.color2), finM = skin(d.mats.leitwerk, liv.color, false, liv.color2), tP = skin(d.mats.leitwerk, null, true), tm = [];
+  const { tE, th, tc, fc, te, yb, H, fC, fX, sC, sX } = heckMass(d, F, delta), eigenH = heckForm(d), tM = skin(d.mats.leitwerk, liv.base || null, false, liv.color2), finM = LF ? (() => { const t = new THREE.CanvasTexture(flossenBild(d.lack, liv, d.tailType === 'V' && !delta ? { H: th * 1.16, fC: q => tc * lerp(1.34, .66, q), fX: q => tc * (1.34 - .62 * q) } : { fX, fC, H }, liv.lod)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .4, metalness: .05, side: THREE.DoubleSide }); })() : skin(d.mats.leitwerk, liv.color, false, liv.color2), tP = skin(d.mats.leitwerk, null, true), tm = [];
   const add = (st, m) => { const o = mesh(surface(st, true), m); parts.tail.add(o); tm.push(o); o.userData.m = m; return o; };
   const stab = (x, y, n = 1) => { for (const z of [1, -1]) add(rounded(q => ({ p: V(x + sX(q), y, z * th * q * n), c: sC(q), n: V(0, 1, 0), t: .72 }), .12), tM); };
   if (d.tailType === 'V' && !delta) for (const z of [1, -1]) { const a = .68, l = th * 1.16; add(rounded(q => ({ p: V(te + tc * (1.34 - .62 * q), tE.m + Math.sin(a) * l * q, z * Math.cos(a) * l * q), c: tc * lerp(1.34, .66, q), n: V(0, Math.cos(a), -z * Math.sin(a)), t: .72 }), .1), finM); }
   else {
     add(rounded(q => { return { p: V(fX(q), yb + H * q, 0), c: fC(q), n: V(0, 0, 1), t: .7 }; }, d.tailType === 'T' ? .04 : .11), finM); if (delta) void 0;
     const fl = L * (small ? .15 : .13), fx = te + fc * 1.2, fy = F.at(-fx).t; // Rückenflosse
-    const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, fX(.42) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: liv.color, roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; if (!eigenH) { parts.tail.add(fo); tm.push(fo); } else fo.geometry.dispose(); g.dispose();
-    if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const c = fC(.985); stab(fX(.985) - tc * .62, yb + H); parts.tail.add(loft([[fX(.985) + c * .35, yb + H, .01, .01], [fX(.985) + c * .1, yb + H, .07, .06], [fX(.985) - c * .7, yb + H, .08, .07], [fX(.985) - c - .1, yb + H, .01, .01]], liv.color)); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
+    const g = new THREE.BufferGeometry(), y2 = yb + H * .42, p = [fx + fl, F.at(-fx - fl).t - .02, 0, fx - .1, fy - .05, .045, fx - .1, fy - .05, -.045, fX(.42) - .04, y2, 0]; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex([0, 1, 3, 0, 3, 2]); const fg2 = g.toNonIndexed(); fg2.computeVertexNormals(); const fm2 = new THREE.MeshStandardMaterial({ color: rolle(d.lack?.flosse.c, liv.color), roughness: .42, side: THREE.DoubleSide }), fo = mesh(fg2, fm2); fo.userData.m = fm2; if (!eigenH) { parts.tail.add(fo); tm.push(fo); } else fo.geometry.dispose(); g.dispose();
+    if (delta) { /* ohne Höhenleitwerk */ } else if (d.tailType === 'T') { const c = fC(.985); stab(fX(.985) - tc * .62, yb + H); parts.tail.add(loft([[fX(.985) + c * .35, yb + H, .01, .01], [fX(.985) + c * .1, yb + H, .07, .06], [fX(.985) - c * .7, yb + H, .08, .07], [fX(.985) - c - .1, yb + H, .01, .01]], rolle(d.lack?.flosse.c, liv.color))); } else stab(te + (small ? .1 : .32), F.at(L * .93).m + (small ? .02 : R * .12));
   }
   const bc = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), clear(0xffffff, 1.2)); bc.position.set(-L - .01, F.at(L).m, 0); parts.tail.add(bc);
 
@@ -344,7 +346,7 @@ export function buildPlane(d, liv = {}) {
   const gyOf = () => gy;
 
   // Triebwerke
-  const props = [], spinM = new THREE.MeshStandardMaterial({ color: liv.base ? '#2b3034' : liv.color2, roughness: .3, metalness: .15 }), cowlC = liv.base ? liv.color : liv.color;
+  const props = [], spinM = new THREE.MeshStandardMaterial({ color: liv.base ? '#2b3034' : liv.color2, roughness: .3, metalness: .15 }), cowlC = rolle(d.lack?.trieb ?? 1, liv.color);
   const prop = (x, y, z) => {
     const g = new THREE.Group(), sr = radial ? .17 : .15, sp = mesh(new THREE.LatheGeometry([[0, .3], [.045, .28], [.09, .22], [.13, .12], [.15, 0], [.15, -.04]].map(([a, b]) => new THREE.Vector2(a / .15 * sr, b * (radial ? 1 : 1.1))), 24), spinM); sp.rotation.z = -Math.PI / 2; const bl = new THREE.Group(), n = tp ? 4 : radial ? 3 : 2, bg = bladeGeo(pr);
     for (let i = 0; i < n; i++) { const h = new THREE.Group(), b = mesh(bg, blade()), t = mesh(new THREE.BoxGeometry(.016, pr * .07, pr * .075), std('tip', { color: 0xf0c02c })); t.position.y = pr * .93; t.rotation.y = -.36 + Math.PI / 2 - 1.22; h.add(b, t); h.rotation.x = i / n * Math.PI * 2; bl.add(h); }

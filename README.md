@@ -24,6 +24,8 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/nur.js` | Nurflügler in 3D |
 | `js/nase.js` | Nasenformen und Cockpitscheiben nach echten Vorbildern |
 | `js/flug.js` | Flugphysik der Testflüge: Auftrieb, Strömungsabriss, Fahrwerk, Böen, Autopilot, Szenenablauf, Kundenübergabe |
+| `js/lack.js` | Lackierungen: Farbrollen, Logos, Flossenmuster, Vorlagen |
+| `js/lackiererei.js` | Lackiererei: Editor für die Bemalung |
 | `js/ton.js` | Ton: Motoren, Werkstatt, Wetter, Bedienung und Musik, alles berechnet. Eigene Stücke nach `assets/musik/` legen und oben in der Datei unter `MUSIK` eintragen |
 | `js/kurve.js` | Formkurven (Punkte mit Griffen) und ihre Wirkung auf Widerstand, Kabine und Flügel |
 | `js/werkstatt.js` | Formwerkstatt: Bauplan zum Ziehen für Rumpf, Flügel und Leitwerk |

@@ -11,7 +11,7 @@ export class Werkstatt {
     this.svg = el.querySelector('.fz'); el.addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) this.tun(b.dataset.f, b.dataset.v); });
     const s = this.svg; s.addEventListener('pointerdown', e => this.runter(e)); s.addEventListener('pointermove', e => this.zieh(e)); for (const t of ['pointerup', 'pointercancel']) s.addEventListener(t, e => this.hoch(e));
     s.addEventListener('wheel', e => { e.preventDefault(); this.zoomen(Math.exp(-e.deltaY * .0016), ...this.ort(e)); }, { passive: false });
-    addEventListener('keydown', e => { if (!this.offen) return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'; if (z || (e.ctrlKey && e.key === 'y')) { e.preventDefault(); this.tun(z && !e.shiftKey ? 'undo' : 'redo'); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.tun('weg'); } else if (e.key === 'Escape') this.tun('close'); else if (/^Arrow/.test(e.key) && this.wahl && document.activeElement === s) { e.preventDefault(); this.stups(e.key); } });
+    addEventListener('keydown', e => { if (!this.offen || e.target.tagName === 'INPUT') return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'; if (z || (e.ctrlKey && e.key === 'y')) { e.preventDefault(); this.tun(z && !e.shiftKey ? 'undo' : 'redo'); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.tun('weg'); } else if (e.key === 'Escape') this.tun('close'); else if (/^Arrow/.test(e.key) && this.wahl && document.activeElement === s) { e.preventDefault(); this.stups(e.key); } });
     new ResizeObserver(() => this.offen && this.malen()).observe(s);
   }
   open(d, tab = 'seite') {
