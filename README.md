@@ -25,6 +25,8 @@ Dann `http://localhost:8080` öffnen. Ein Doppelklick auf `index.html` reicht ni
 | `js/nase.js` | Nasenformen und Cockpitscheiben nach echten Vorbildern |
 | `js/flug.js` | Flugphysik der Testflüge: Auftrieb, Strömungsabriss, Fahrwerk, Böen, Autopilot, Szenenablauf, Kundenübergabe |
 | `js/himmel.js` | Himmel, Wolken, Sterne, Spiegelungen, Regen und Schneefall als Shader |
+| `js/see.js` | See hinter der Startbahn: Wasser, Ufer, Kielwasser, Gischt, Wasserplatz |
+| `js/schwimmer.js` | Schwimmer, Bootsrumpf, Amphibienfahrwerk, Transportwagen |
 | `js/boden.js` | Nasse und verschneite Flächen, Spuren, Gischt und Jetblast |
 | `js/bild.js` | Nachbearbeitung: Überstrahlen, Tonwerte, Randabdunklung |
 | `js/halle.js` | Leben im Werk: Arbeitsabläufe, Deckenkran, Schlepper, Stapler, Lastwagen |

@@ -83,13 +83,13 @@ export function computeStats(d, S) {
   const inb = jet && d.engPos === 'rumpf', ab = inb && d.ab && has(S, 'nachbrenner'); if (d.mil === 'see') cabin += 420; if (inb) cabin += d.mil === 'jaeger' ? 1100 : 260;
   if (h2) cabin += 60; const wi = D.WINDOWS[d.win] || D.WINDOWS.rect, big = d.dia >= 1.5, dr = (big && D.DOORS[d.pdoor]) || D.DOORS.std;
   cabin += d.seats * (wi.mass || 0) + (dr.mass || 0);
-  const kl = D.KLAPPEN[klappenArt(d, S)]; let mtow = 1200, m = {};
+  const ws = d.wasser || null, kl = D.KLAPPEN[klappenArt(d, S)]; let mtow = 1200, m = {};
   for (let i = 0; i < 14; i++) {
     const k = Math.pow(mtow / 1000, .22), xl = Math.max(1, mtow / 20000);
     m.fluegel = 6 * area * Math.sqrt(AR / 7) * k * M[d.mats.fluegel].mass * (1 + d.sweep * .006) * (d.wingPos === 'hoch' ? .94 : 1) + (d.winglets ? 9 + area * .2 : 0); m.fluegel *= xl ** .38 * kl.m;
     m.rumpf = 6.1 * wet * k * M[d.mats.rumpf].mass * (1 + D.CARGO[d.door].f * .025) * (press ? 1.09 : 1) * xl ** .08 * (d.buckel ? 1.05 : 1) * (delta ? 1.12 : 1);
     m.leitwerk = 5.4 * tailA * k * M[d.mats.leitwerk].mass * (d.tailType === 'T' ? 1.16 : 1);
-    m.gear = mtow * (d.retract ? .06 : .046);
+    m.gear = mtow * (!ws ? (d.retract ? .06 : .046) : (ws === 'boot' ? .024 : .1) + (d.amph ? .046 : 0)); if (ws === 'boot') m.rumpf *= 1.16;
     m.sys = Math.max(0, mtow - 15000) * .09; m.oew = m.fluegel + m.rumpf + m.leitwerk + m.gear + eng + cabin + m.sys;
     mtow = m.oew + pax + bags + fuelKg + cargo;
   }
@@ -97,7 +97,7 @@ export function computeStats(d, S) {
   const noseF = 1.12 - .16 * d.nose, tailF = 1.07 - .1 * d.tail, fineness = d.len / d.dia;
   const fat = fineness < 5.5 ? 1 + (5.5 - fineness) * .09 : 1;
   const f = (area * .0088 * (1 - d.sweep * .004) + wet * .0046 * noseF * tailF * fat * (fr ? fr.flow : 1) + tailA * .0086 * (d.tailType === 'V' ? .88 : 1)) * smooth
-    + (d.retract ? .012 : .11 + mtow * .000045) + n * (inb ? .035 : jet ? .05 + .06 * E.dia ** 2 : tp ? .04 : .045) + (d.wingPos === 'hoch' ? .03 : 0) + .02;
+    + (ws === 'boot' ? .05 + wet * .0009 + mtow * .000012 : ws ? .2 + mtow * .00007 : d.retract ? .012 : .11 + mtow * .000045) + n * (inb ? .035 : jet ? .05 + .06 * E.dia ** 2 : tp ? .04 : .045) + (d.wingPos === 'hoch' ? .03 : 0) + .02;
   const e = .76 * (d.winglets ? 1.09 : 1), W = mtow * g;
   const speedAt = (P, rho) => { let v = 60; for (let i = 0; i < 24; i++) { const ind = 2 * W * W / (rho * d.span * d.span * Math.PI * e * v); v = lerp(v, Math.cbrt(Math.max(1, P * 780 - ind) / (.5 * rho * f)), .5); } return v; };
   // Jets: Schub gegen Widerstand, begrenzt durch die kritische Machzahl
@@ -114,7 +114,9 @@ export function computeStats(d, S) {
   const vs = Math.sqrt(2 * W / (rho * area * cl)), thrust = jet ? T0 * (ab ? 1.35 : .93) : kw * 600 / (vs * .85);
   const roll = 1.44 * W * W / (g * rho * area * cl * thrust);
   const to = roll * 1.5 + 110, ld = vs * vs * .44 + 130;
-  const runway = Math.round(Math.max(to, ld) * 1.15 / 10) * 10;
+  // Auf dem Wasser bremst der Widerstand, bis das Flugzeug über die Stufe kommt
+  const tw = thrust / W, ueber = tw - .125, wasser = ws ? Math.round(Math.max(1.44 * W / (g * rho * area * cl * Math.max(.03, ueber)) * 1.35 + 120, vs * vs * .5 + 140) * 1.1 / 10) * 10 : 0;
+  const runway = ws && !d.amph ? wasser : Math.round(Math.max(to, ld) * 1.15 / 10) * 10;
   const climb = (jet ? T0 * (ab ? 1.15 : .8) * 1.5 * vs - (.5 * rho * f * (1.5 * vs) ** 3 + 2 * W * W / (rho * d.span ** 2 * Math.PI * e * 1.5 * vs)) : kw * 720 - (.5 * rho * f * (1.35 * vs) ** 3 + 2 * W * W / (rho * d.span ** 2 * Math.PI * e * 1.35 * vs))) / W;
 
   // Schwerpunkt: Anteil der Flügeltiefe, 5–32 % Reserve ist gut
@@ -130,10 +132,10 @@ export function computeStats(d, S) {
   const mat = ['fluegel', 'rumpf', 'leitwerk'];
   const air = mat.reduce((a, k) => a + m[k], 0);
   const matCost = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].cost, 0) * 13;
-  const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (has(S, 'korrosion') ? 1.2 : 1) * (wi.life || 1) * (dr.life || 1) * (cracks ? .62 : 1) * (E.own ? clamp(.82 + .18 * E.life, .85, 1.06) : 1);
+  const life = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].life, 0) / air * (ws ? .9 : 1) * (has(S, 'korrosion') ? 1.2 : 1) * (wi.life || 1) * (dr.life || 1) * (cracks ? .62 : 1) * (E.own ? clamp(.82 + .18 * E.life, .85, 1.06) : 1);
   const time = mat.reduce((a, k) => a + m[k] * M[d.mats[k]].time, 0) / air;
-  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : h2 ? 1.3 : 1.05) + (el ? d.fuel * 17 : h2 ? d.fuel * 3.6 : 0) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + area * kl.k + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
-  const labor = Math.round((34 + kl.h + air * .2 * Math.min(2.2, 1 + Math.max(0, air - 1500) / 6000) * time + n * 14 + d.seats * 2.6 + (d.retract ? 20 : 0) + (press ? wet * 1.3 : 0) + (jet ? n * 70 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
+  const matTotal = Math.round(matCost + n * E.price * (ab ? 1.3 : h2 ? 1.3 : 1.05) + (el ? d.fuel * 17 : h2 ? d.fuel * 3.6 : 0) + cp.cost + (cc ? ['f', 'b', 'y'].reduce((a, k) => a + cc[k] * D.perRow(k, dia0) * D.CLASSES[k].cost, 0) + upS * 260 + cc.wc * 2500 + cc.gal * 6000 : d.seats * (70 + d.comfort * 210)) + m.sys * 22 + m.gear * (ws ? (ws === 'boot' ? 34 : 17) + (d.amph ? 7 : 0) : d.retract ? 22 : 9) + D.CARGO[d.door].cost + (d.winglets ? 900 : 0) + area * kl.k + d.seats * (wi.cost || 0) + (dr.cost || 0) + (d.shield === 'rund' ? 260 : 0) + (press ? 2500 + wet * 95 : 0));
+  const labor = Math.round((34 + kl.h + air * .2 * Math.min(2.2, 1 + Math.max(0, air - 1500) / 6000) * time + n * 14 + d.seats * 2.6 + (d.retract || d.amph ? 20 : 0) + (ws ? 22 + (ws === 'boot' ? wet * .35 : 0) : 0) + (press ? wet * 1.3 : 0) + (jet ? n * 70 : 0)) * (has(S, 'lehrenbau') ? .85 : 1));
   const noise = E.noise + (n - 1) * 3 - (d.nur ? 9 : 0);
   const cost100 = burn * (h2 ? .17 : .55) + (el ? d.fuel * .006 : 0) + 14 + matTotal * .00022 / life * 3; // Kr je Flugstunde
   const freeCargo = cargo;
@@ -158,13 +160,23 @@ export function computeStats(d, S) {
   if (jet && !press) warns.push({ id: 'hoehe', t: 'Jet ohne Druckkabine: muss tief fliegen und verbraucht viel' });
   if (d.cockpit < 1) warns.push({ id: 'cockpit', t: 'Ohne Instrumente keine Zulassung' });
   const prop = (E.prop || 0) / 2;
+  if (ws) {
+    if (jet) block.push('Wasserflugzeuge brauchen Propeller: Düsen saugen die Gischt an');
+    if (ws === 'schwimmer' && mtow > 9000) block.push('Schwimmer tragen höchstens 9 t. Nimm ein Flugboot');
+    if (ws === 'boot') {
+      if (d.wingPos !== 'hoch') block.push('Ein Flugboot braucht den Flügel oben am Rumpf'); if (n < 2) block.push('Ein Flugboot braucht Motoren am Flügel, nicht in der Nase');
+      if (d.dia < 1.5) block.push('Ein Bootsrumpf braucht mindestens 1,50 m Durchmesser'); else if (!jet && n > 1 && d.dia * .9 < prop + .2) block.push(`Die Propeller schlagen ins Wasser: Der Rumpf braucht ${fx(Math.ceil((prop + .2) / .9 * 20) / 20, 2)} m Durchmesser`);
+      if (d.door > 2) block.push('Rampen und Luken im Bauch sind beim Flugboot nicht dicht');
+    }
+    if (ueber < .035) warns.push({ id: 'power', bad: 1, t: 'Zu schwach: kommt nicht aus dem Wasser' });
+  }
   if (jet && n < 2 && !inb) block.push('Jets brauchen mindestens zwei Triebwerke');
   if (inb && n > 1) block.push('Im Rumpf ist nur Platz für ein Triebwerk');
   if (inb && E.dia > d.dia * .86) block.push('Das Triebwerk ist zu dick für diesen Rumpf');
   if (inb && d.dia > 1.5) block.push('Mit Triebwerk im Rumpf geht höchstens 1,50 m Durchmesser');
   if (!jet && n === 3) block.push('Drei Triebwerke gehen nur mit Jets');
   if (!jet && n > 1 && d.span / 2 < d.dia / 2 + E.prop * (n / 2) + .8 + (n === 4 ? .5 : 0)) block.push('Flügel zu kurz für die Propeller');
-  return { jet, tp, area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
+  return { jet, tp, area, AR, mtow: Math.round(mtow), oew: Math.round(m.oew), kw, vmax, cruise, range, burn, runway, wasser, climb: ws && ueber < .035 ? Math.min(climb, .4) : climb, margin, cg: cg / L, np: np / L, cargoMax, freeCargo, abreast, rows,
     matTotal, labor, life, noise, flow: fr ? 1 / fr.flow : 1, eigen: fr ? clamp(fr.eigen * clamp(1.6 - fr.flow * .8, 0, 1) + (ff || fh ? .15 : 0), 0, 1) : 0, hour: cost100, seatKm: cost100 / (Math.max(1, d.seats) * cruise) * 100, warns, block, stall: vs * 3.6, prop, limit };
 }
 export const fx = (v, n = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -210,9 +222,17 @@ function baseValue(seg, d, s, S) {
     if (seg === 'offshore') { if (d.seats < 6) return 0; return (d.seats * 25500 + s.freeCargo * 45 + 52000) * clamp(.65 + s.range / 1700, .7, 1.25) * clamp(.6 + s.cruise / 560, .85, 1.1) * (d.engCount > 1 ? 1.08 : .8) * [.92, 1, 1.05][d.comfort] * lf * q; }
     if (d.seats > 2 || s.freeCargo < 700) return 0; return (s.freeCargo * 148 + 90000) * hv * lf * q;
   }
-  if (D.SEGMENTS[seg].heli) return 0;
+  if (D.SEGMENTS[seg].heli) return 0; if (D.SEGMENTS[seg].wasser ? !d.wasser : d.wasser && !d.amph) return 0;
   if (d.mil) return 0; // Militärmuster verkauft nur der Staat weiter
-  const wv = D.WINDOWS[d.win]?.val || 1, dr = (d.dia >= 1.5 && D.DOORS[d.pdoor]) || D.DOORS.std, k = D.DIFF[S.diff].value * (S.market?.[seg] || 1) * (['privat', 'airline', 'regional', 'business', 'kurz', 'lang'].includes(seg) ? wv : 1) * (['airline', 'regional', 'kurz', 'lang'].includes(seg) ? dr.air || 1 : 1) * (seg === 'privat' && d.shield === 'rund' ? 1.02 : 1), life = clamp(s.life, .4, 1.3);
+  const wv = D.WINDOWS[d.win]?.val || 1, dr = (d.dia >= 1.5 && D.DOORS[d.pdoor]) || D.DOORS.std, k = D.DIFF[S.diff].value * (S.market?.[seg] || 1) * (['privat', 'airline', 'regional', 'business', 'kurz', 'lang'].includes(seg) ? wv : 1) * (['airline', 'regional', 'kurz', 'lang'].includes(seg) ? dr.air || 1 : 1) * (seg === 'privat' && d.shield === 'rund' ? 1.02 : 1) * (d.amph ? D.SEGMENTS[seg].wasser ? 1.12 : .88 : 1), life = clamp(s.life, .4, 1.3);
+  if (seg === 'busch') {
+    if (d.cockpit < 1 || d.seats > 14 || d.seats * 80 + s.freeCargo < 250) return 0;
+    let v = 19000 + Math.min(d.seats, 12) * 7100 + Math.min(1500, s.freeCargo) * (32 + D.CARGO[d.door].f * 5); v *= clamp(.62 + s.range / 2000, .7, 1.2); v *= clamp(.7 + s.cruise / 800, .85, 1.15); v *= clamp(1.2 - s.wasser / 6000, .8, 1.1); v *= .8 + .2 * life; return v * k;
+  }
+  if (seg === 'insel') {
+    if (d.cockpit < 1 || d.seats < 10 || d.seats > 90) return 0;
+    let v = d.seats * 7000 + Math.min(4000, s.freeCargo) * (22 + D.CARGO[d.door].f * 5) + 15000; v *= clamp(1.3 - s.seatKm * .034, .6, 1.2); v *= clamp(.7 + s.range / 3000, .75, 1.2); v *= clamp(.74 + s.cruise / 1300, .85, 1.12); v *= [.9, 1, 1.07][d.comfort]; if (d.cockpit > 1) v *= 1.06; v *= wv * (.78 + .22 * life); return v * k;
+  }
   if (seg === 'schule') {
     if (d.seats < 2 || d.seats > 4 || d.engCount > 1) return 0;
     let v = 16200 + (d.seats - 2) * 2600; v *= .72 + .28 * life; v *= clamp(1.28 - (s.hour - 22) * .009, .6, 1.2); v *= clamp(1.25 - (s.stall - 75) * .008, .7, 1.1);
@@ -291,12 +311,13 @@ export const model = (S, id) => S.models.find(m => m.id === id);
 const mile = (S, id, t) => { if (!S.miles[id]) { S.miles[id] = Math.floor(S.day); S.rep = clamp(S.rep + 3, 0, 100); say(S, { type: 'mile', stop: 1, kind: 'good', title: 'Meilenstein', t }); } };
 
 /* ---------- Entwicklung ---------- */
-export function devEffort(s, d, S) { const first = S.models.length === 0; return Math.round((50 + Math.pow(s.mtow, .62) * 2.9 * (d.engCount > 1 ? 1.15 : 1) * (s.jet ? 1.35 : s.tp ? 1.12 : 1) * (d.press ? 1.1 : 1) * bulk(s.mtow) * (d.heli ? 2.6 : d.nur ? 1.5 : d.h2 ? 1.5 : d.delta ? 3.6 : d.doppel ? 1.15 : 1) * (d.base ? (d.seats === 0 ? .3 : .36) : 1)) * (first ? .7 : 1)); }
+export function devEffort(s, d, S) { const first = S.models.length === 0; return Math.round((50 + Math.pow(s.mtow, .62) * 2.9 * (d.engCount > 1 ? 1.15 : 1) * (s.jet ? 1.35 : s.tp ? 1.12 : 1) * (d.press ? 1.1 : 1) * (d.wasser ? d.wasser === 'boot' ? 1.18 : 1.08 : 1) * bulk(s.mtow) * (d.heli ? 2.6 : d.nur ? 1.5 : d.h2 ? 1.5 : d.delta ? 3.6 : d.doppel ? 1.15 : 1) * (d.base ? (d.seats === 0 ? .3 : .36) : 1)) * (first ? .7 : 1)); }
 export const devCost = (s, d, S) => Math.round(devEffort(s, d, S) * 55 * Math.min(3, bulk(s.mtow)));
 export const protoCost = s => Math.round(s.matTotal * 1.9);
 export function startProject(S, d) {
   const s = computeStats(d, S); if (s.block.length) return 'Der Entwurf hat noch Fehler.';
   const sz = sizeOf(d); if (sz === 1 && !built(S, 'gross')) return 'Für diese Größe brauchst du die Großhalle (Werk, Ausbauen).'; if (sz === 2 && !built(S, 'mega')) return 'Für diese Größe brauchst du das Endmontagewerk (Werk, Ausbauen).';
+  if (d.wasser && !built(S, 'hafen')) return 'Für Wasserflugzeuge brauchst du den Wasserplatz (Werk, Ausbauen).';
   const c = devCost(s, d, S); if (S.cash < c) return 'Dafür fehlt Geld.';
   if (S.models.filter(m => m.phase === 'dev' || m.phase === 'proto').length >= 2) return 'Mehr als zwei neue Projekte schafft dein Team nicht.';
   pay(S, c);
@@ -311,10 +332,11 @@ function rollFlaws(S, m) {
   if (m.d.heli) for (const [k, p] of [['schwingung', .34], ['getriebe', .22], ['heckrotor', m.d.heli === 'heck' ? .25 : 0]]) if (rnd(S) < p - relief) ids.add(k);
   for (const k of ['kuehlung', 'flattern', 'trudeln', 'bremsen', 'blendung', 'undicht', 'vereisung']) if (rnd(S) < (.27 - relief + (k === 'flattern' && m.d.tailType !== 'std' ? .1 : 0)) * mg) ids.add(k);
   if (built(S, 'pruef')) for (const f of [...ids]) if (!m.s.warns.some(w => w.id === f) && rnd(S) < .5) ids.delete(f);
+  if (m.d.wasser) for (const [k, p] of [['stampfen', .32], ['gischt', .26], ['leck', .24]]) if (rnd(S) < (p - relief) * mg) ids.add(k);
   if (m.d.heli) { ids.delete('flattern'); ids.delete('flamme'); }
   m.flaws = [...ids].filter(f => testsOf(m).includes(D.FLAWS[f].test));
 }
-export const testsOf = m => m.d.heli ? ['erstflug', 'auto', 'nacht', 'regen', 'schnee', ...(m.s.tp ? ['kaelte'] : [])] : m.kit ? D.KITS[m.kit].tests : Object.keys(D.TESTS).filter(t => !D.TESTS[t].hidden && !D.TESTS[t].heli).filter(t => !D.TESTS[t].extra || (t === 'evak' ? m.d.seats >= 20 : m.s.jet || m.d.press || m.s.mtow > 8000)).filter(t => !m.d.base || ['erstflug', 'abbruch', 'biege'].includes(t) || (t === 'evak' && m.more));
+export const testsOf = m => m.d.heli ? ['erstflug', 'auto', 'nacht', 'regen', 'schnee', ...(m.s.tp ? ['kaelte'] : [])] : m.kit ? D.KITS[m.kit].tests.map(t => t === 'abbruch' && m.d.wasser && !m.d.amph ? 'seegang' : t) : Object.keys(D.TESTS).filter(t => !D.TESTS[t].hidden && !D.TESTS[t].heli && (m.d.wasser ? t !== 'abbruch' || m.d.amph : !D.TESTS[t].see)).filter(t => !D.TESTS[t].extra || (t === 'evak' ? m.d.seats >= 20 : m.s.jet || m.d.press || m.s.mtow > 8000)).filter(t => !m.d.base || ['erstflug', 'abbruch', 'biege', 'seegang'].includes(t) || (t === 'evak' && m.more));
 export const testName = (m, id) => (m.kit || m.d.base) && id === 'erstflug' ? 'Erprobungsflug' : D.TESTS[id].name;
 export function canTest(S, m, id) {
   const T = D.TESTS[id];
@@ -345,7 +367,7 @@ function finishTest(S, m) {
   const id = m.job.id, T = D.TESTS[id], skill = D.PILOTS[S.pilot].skill, w = m.job.w || 'klar';
   m.job = null;
   const r = { type: 'flight', stop: 1, mid: m.id, test: id, cond: T.cond === 'nacht' ? 'nacht' : T.cond === 'regen' || T.cond === 'schnee' ? T.cond : T.cond === 'kalt' ? 'schnee' : T.cond === 'halle' ? 'klar' : w, site: m.at };
-  if (m.s.climb < .6) { m.tests[id] = 'fail'; r.result = 'grounded'; r.text = m.d.heli ? 'Der Rotor dreht hoch, aber die Kufen kleben am Boden. Er braucht mehr Leistung, mehr Rotor oder weniger Gewicht.' : 'Das Flugzeug rollt bis zum Bahnende und hebt nicht ab. Es braucht mehr Leistung, mehr Flügel oder weniger Gewicht.'; say(S, r); log(S, `${m.name} hebt nicht ab.`, 'bad'); return; }
+  if (m.s.climb < .6) { m.tests[id] = 'fail'; r.result = 'grounded'; r.text = m.d.heli ? 'Der Rotor dreht hoch, aber die Kufen kleben am Boden. Er braucht mehr Leistung, mehr Rotor oder weniger Gewicht.' : m.d.wasser && !m.d.amph ? 'Es pflügt durchs Wasser und kommt nicht hoch. Es braucht mehr Leistung, mehr Flügel oder weniger Gewicht.' : 'Das Flugzeug rollt bis zum Bahnende und hebt nicht ab. Es braucht mehr Leistung, mehr Flügel oder weniger Gewicht.'; say(S, r); log(S, `${m.name} hebt nicht ab.`, 'bad'); return; }
   const here = m.flaws.filter(f => D.FLAWS[f].test === id), severe = here.some(f => D.FLAWS[f].severe);
   const warned = m.s.warns.some(x => x.bad);
   const crash = severe && !T.extra ? (warned ? .16 : .035) / skill : 0;
@@ -360,7 +382,7 @@ function finishTest(S, m) {
     r.result = 'flaw'; r.text = `Gefunden: ${seen.map(f => D.FLAWS[f].name).join(', ')}. Dein Team behebt das, danach wird der Test wiederholt.`;
   } else {
     m.tests[id] = 'ok'; bonus(S, 12); r.result = 'ok';
-    r.text = { erstflug: m.kit || m.d.base ? `${m.name} fliegt sauber. Der Umbau hält, was die Pläne versprechen.` : `${m.name} fliegt! Die Belegschaft jubelt am Zaun.`, stall: 'Die Nase senkt sich sanft, das Flugzeug fängt sich von selbst.', abbruch: `Vollbremsung geschafft. Bestätigte Landebahnlänge: ${fx(m.s.runway)} m.`, nacht: 'Sauber gelandet, die Instrumente sind gut ablesbar.', regen: `Alles dicht. Auf nasser Bahn braucht ${m.name} ${fx(m.s.runway * 1.15)} m.`, schnee: `Kein Eis am Vergaser. Auf Schnee braucht ${m.name} ${fx(m.s.runway * 1.4)} m.`, biege: 'Die Flügel biegen sich meterweit nach oben und halten. Erst weit über der Grenze knackt es.', kaelte: 'Minus 38 Grad, und beim ersten Versuch läuft alles an.', evak: `Alle ${m.d.seats + 3} Leute sind in ${Math.min(88, 58 + Math.round(m.d.seats * .12))} Sekunden draußen.` }[id];
+    const nurSee = m.d.wasser && !m.d.amph; r.text = { seegang: `${m.name} schneidet sauber durch die Wellen. Auf dem Wasser braucht es ${fx(m.s.wasser || 0)} m.`, erstflug: m.kit || m.d.base ? `${m.name} fliegt sauber. Der Umbau hält, was die Pläne versprechen.` : `${m.name} fliegt! Die Belegschaft jubelt am Zaun.`, stall: 'Die Nase senkt sich sanft, das Flugzeug fängt sich von selbst.', abbruch: `Vollbremsung geschafft. Bestätigte Landebahnlänge: ${fx(m.s.runway)} m.`, nacht: 'Sauber gelandet, die Instrumente sind gut ablesbar.', regen: nurSee ? 'Alles dicht, und die Scheiben bleiben klar.' : `Alles dicht. Auf nasser Bahn braucht ${m.name} ${fx(m.s.runway * 1.15)} m.`, schnee: nurSee ? 'Kein Eis am Vergaser, und die Schwimmer bleiben frei.' : `Kein Eis am Vergaser. Auf Schnee braucht ${m.name} ${fx(m.s.runway * 1.4)} m.`, biege: 'Die Flügel biegen sich meterweit nach oben und halten. Erst weit über der Grenze knackt es.', kaelte: 'Minus 38 Grad, und beim ersten Versuch läuft alles an.', evak: `Alle ${m.d.seats + 3} Leute sind in ${Math.min(88, 58 + Math.round(m.d.seats * .12))} Sekunden draußen.` }[id];
   }
   S.inbox.push(r); log(S, `${m.name}: ${testName(m, id)} ${r.result === 'ok' ? 'bestanden' : 'mit Mangel'}.`, r.result === 'ok' ? 'good' : 'bad');
   if (id === 'erstflug' && r.result === 'ok') { S.rep = clamp(S.rep + 2 + Math.round(2 * (m.s.eigen || 0)), 0, 100); if (m.kit) mile(S, 'kit', `Dein erster Umbau ist in der Luft: ${m.name}.`); else mile(S, 'erstflug', `Dein erstes eigenes Flugzeug ist in der Luft: ${m.name}.`); if (S.guide < 4) S.guide = 4; if (m.s.jet) mile(S, 'jet', `${m.name} ist dein erstes Strahlflugzeug. Das Jetzeitalter hat begonnen.`); }
@@ -443,12 +465,12 @@ export const ageFactor = (S, m) => m.cert ? clamp(1 - Math.max(0, (S.day - m.cer
 function inquire(S) {
   const live = S.models.filter(m => m.phase === 'serie' && !m.retired); if (!live.length) return;
   for (const [seg, G] of Object.entries(D.SEGMENTS)) {
-    if (!segOpen(S, seg)) continue; const share = marketShare(S, seg), p = G.perYear / 365 * D.DIFF[S.diff].demand * (.62 + S.rep / 80) * (S.market[seg] || 1) * clamp(share.me / .58, .25, 1.45) * wirkung(S).anfragen;
+    if (!segOpen(S, seg)) continue; const share = marketShare(S, seg), p = G.perYear / 365 * D.DIFF[S.diff].demand * (.62 + S.rep / 80) * (S.market[seg] || 1) * clamp(share.me / .58, .25, 1.45) * wirkung(S).anfragen * (seg === 'insel' ? clamp(1.3 - (yearOf(S) - 1950) * .016, .5, 1.3) : 1);
     if (rnd(S) > p) continue;
     const field = Math.round(lerp(G.runway[0], G.runway[1], Math.pow(rnd(S), 1.25)) / 10) * 10;
     const opts = live.map(m => ({ m, v: valueFor(seg, m.d, m.s, S) * ageFactor(S, m) * (m.kit ? used(m.d) : 1), c: fullCost(S, m) + (m.kit ? base(S, m.ref).frame : 0) })).filter(o => o.v > 0);
     if (!opts.length) continue;
-    const ok = opts.filter(o => o.m.s.runway <= field);
+    const ok = opts.filter(o => platz(o.m, seg) <= field);
     if (!ok.length) { const m = opts[0].m; S.lost[m.id] = (S.lost[m.id] || 0) + 1; continue; }
     if (S.inquiries.length >= 7) continue; if (leadTime(S, ok[0].m.id, 1) > (sizeOf(ok[0].m.d) ? 500 : 900) + rnd(S) * 700) { S.wait = S.day; continue; } // zu lange Warteliste
     ok.sort((a, b) => b.v / b.c - a.v / a.c); const o = ok[rnd(S) < .7 ? 0 : Math.floor(rnd(S) * ok.length)];
@@ -532,7 +554,7 @@ export function tick(S) {
       else if (j.phase === 'wait') { if (condAt(S, D.TESTS[j.id].cond, m.at)) m.job = { id: j.id, phase: 'run', left: D.TESTS[j.id].days, w: weather(S, m.at) }; }
       else if (--j.left <= 0) finishTest(S, m);
     }
-    if (m.phase === 'cert' && !m.job) { m.p += 1 / 12; if (m.p >= 1) { m.phase = 'serie'; m.p = 0; m.cert = S.day; if (S.guide < 5) S.guide = 5; say(S, { type: 'msg', stop: 1, kind: 'good', title: 'Zulassung erteilt', t: `${m.name} darf verkauft werden. ${m.d.heli ? 'Er braucht keine Landebahn.' : `Auf ${Math.round(access(m.s.runway) * 100)} % aller Plätze kann es landen.`}` }); mile(S, 'cert', `${m.name} hat als erstes Muster die Zulassung.`); } }
+    if (m.phase === 'cert' && !m.job) { m.p += 1 / 12; if (m.p >= 1) { m.phase = 'serie'; m.p = 0; m.cert = S.day; if (S.guide < 5) S.guide = 5; say(S, { type: 'msg', stop: 1, kind: 'good', title: 'Zulassung erteilt', t: `${m.name} darf verkauft werden. ${m.d.heli ? 'Er braucht keine Landebahn.' : m.d.wasser && !m.d.amph ? 'Es braucht nur einen See oder einen Hafen.' : `Auf ${Math.round(access(m.s.runway) * 100)} % aller Plätze kann es landen.`}` }); mile(S, 'cert', `${m.name} hat als erstes Muster die Zulassung.`); } }
   }
   const before = S.inquiries.length; S.inquiries = S.inquiries.filter(i => i.until > S.day); if (S.inquiries.length < before) log(S, 'Eine Anfrage ist abgelaufen.');
   inquire(S); jobsAndUsed(S);
@@ -614,7 +636,10 @@ export function build(S, b) {
 /* ---------- Welt ---------- */
 export const runwayAt = (S, i) => { const c = D.CITIES[i]; return Math.round(c[3] * (1 + c[4] * clamp((yearOf(S) - 1950) / 50, 0, 1.1)) / 10) * 10; };
 export const cityDist = (a, b) => Math.hypot(D.CITIES[a][1] - D.CITIES[b][1], D.CITIES[a][2] - D.CITIES[b][2]) * 5;
-function homeCity(S, m) { const ok = D.CITIES.map((_, i) => i).filter(i => runwayAt(S, i) >= m.s.runway); return ok.length ? pick(S, ok) : 1; }
+// Reine Wasserflugzeuge landen im Hafen oder auf dem See und brauchen keine Bahn
+export const bahnBedarf = m => m.d.wasser && !m.d.amph ? 0 : m.s.runway;
+export const platz = (m, seg) => D.SEGMENTS[seg].wasser ? m.s.wasser : m.s.runway;
+function homeCity(S, m) { const ok = D.CITIES.map((_, i) => i).filter(i => runwayAt(S, i) >= bahnBedarf(m)); return ok.length ? pick(S, ok) : 1; }
 
 /* ---------- Konkurrenz ---------- */
 export const rivalOf = id => D.RIVALS.find(r => r.id === id);
@@ -647,10 +672,11 @@ function rivalsMonth(S) {
 // Aussehen eines Konkurrenzmodells, immer gleich bei gleichem Startwert
 export function rivalDesign(mo) { const d = rivalForm(mo); if (!d.heli) d.klappen = mo.y >= 1965 && ['kurz', 'lang', 'gfracht'].includes(mo.seg) ? 'doppel' : mo.y >= 1953 ? 'spalt' : 'einfach'; return d; }
 function rivalForm(mo) {
-  const u = n => hash(mo.s, n), p = { schule: 'schule', privat: 'reise', airline: 'linie', fracht: 'linie', business: 'business', kurz: 'kurzjet', lang: mo.y < 1969 ? 'langjet' : 'grossraum', ueber: 'ueber', taxi: 'taxi', rettung: mo.y < 1956 ? 'hleicht' : 'hmittel', offshore: 'hmittel', kran: 'hlast', gfracht: mo.y < 1969 ? 'langjet' : 'grossraum', regional: mo.y < 1957 ? 'regio' : 'regiojet' }[mo.seg], d = fresh(p), W = ['rect', 'oval', 'rund', 'panorama', ...(mo.y >= 1965 ? ['modern', 'modern'] : [])];
+  const u = n => hash(mo.s, n), p = { schule: 'schule', privat: 'reise', airline: 'linie', fracht: 'linie', business: 'business', kurz: 'kurzjet', lang: mo.y < 1969 ? 'langjet' : 'grossraum', ueber: 'ueber', taxi: 'taxi', rettung: mo.y < 1956 ? 'hleicht' : 'hmittel', offshore: 'hmittel', kran: 'hlast', gfracht: mo.y < 1969 ? 'langjet' : 'grossraum', busch: 'busch', insel: 'boot', regional: mo.y < 1957 ? 'regio' : 'regiojet' }[mo.seg], d = fresh(p), W = ['rect', 'oval', 'rund', 'panorama', ...(mo.y >= 1965 ? ['modern', 'modern'] : [])];
   if (['kurz', 'lang', 'gfracht'].includes(mo.seg)) { d.nose = .35 + u(3) * .5; if (u(7) < .3 && d.engCount === 2) { d.engPos = 'heck'; d.tailType = 'T'; } if (mo.y < 1964) { d.engine = 'j75'; d.win = 'oval'; } if (mo.seg === 'gfracht') { d.cab = null; d.seats = 0; d.cargo = 1e5; d.door = d.buckel ? 5 : 2; d.cargo = computeStats(d, null).cargoMax * .6 | 0; } d.wx = autoBalance(d, null); return d; }
   if (d.heli) { d.nose = .3 + u(3) * .6; if (d.heli === 'multi') { d.len = 7 + Math.round(u(1) * 8) / 10; d.wx = autoBalance(d, null); return d; } if (d.heli === 'heck') d.blades = 3 + Math.floor(u(4) * 3); d.skids = u(5) < .5; if (p === 'hmittel' && mo.seg === 'rettung') { d.seats = 8; d.fuel = 900; } d.wx = autoBalance(d, null); return d; }
   if (mo.seg === 'ueber') { d.len = 58 + Math.round(u(1) * 40) / 10; d.wx = autoBalance(d, null); return d; }
+  if (d.wasser) { d.len = Math.round(d.len * (.96 + u(1) * .1) * 10) / 10; d.span = Math.round(d.span * (.97 + u(2) * .1) * 10) / 10; d.nose = .3 + u(3) * .5; d.amph = u(5) < .4; d.tailType = u(7) < .3 ? 'T' : 'std'; d.win = u(6) < .5 ? 'rund' : 'oval'; if (mo.y >= 1957 && p === 'boot') d.engine = 't7'; d.wx = autoBalance(d, null); return d; }
   if (d.press) { d.len = Math.round(d.len * (.95 + u(1) * .14) * 10) / 10; d.span = Math.round(d.span * (.95 + u(2) * .14) * 10) / 10; d.nose = .4 + u(3) * .6; d.tailType = u(7) < .5 ? 'T' : 'std'; if (d.engine[0] === 'j' && d.tailType === 'std' && u(8) < .6) d.engPos = 'fluegel'; if (mo.y >= 1964 && d.engine[0] === 'j') d.engine = d.engine === 'j14' ? 'f16' : 'f45'; d.win = mo.y >= 1965 ? 'modern' : 'oval'; d.wx = autoBalance(d, null); return d; }
   d.len = Math.round(d.len * (.94 + u(1) * .2) * 10) / 10; d.span = Math.round(d.span * (.94 + u(2) * .16) * 10) / 10; d.nose = u(3); d.tail = u(4); d.wingPos = u(5) < .5 ? 'hoch' : 'tief'; d.win = W[Math.floor(u(6) * W.length)]; d.tailType = u(7) < .2 ? 'T' : 'std'; d.shield = u(8) < .5 ? 'rund' : 'geteilt'; d.pdoor = ['std', 'treppe', 'doppel'][Math.floor(u(9) * 3)]; d.comfort = u(10) < .5 ? 1 : 0;
   if (mo.seg === 'fracht') { d.seats = 0; d.door = d.wingPos === 'hoch' && mo.y >= 1955 ? 3 : 2; d.cargo = 1400; } if (mo.y > 1953) d.mats = { rumpf: 'alu', fluegel: 'alu', leitwerk: 'alu' }; else if (p === 'linie') d.mats.fluegel = 'stahl';
@@ -681,7 +707,7 @@ const rd = (v, n) => Math.round(v / n) * n;
 // Passt dieses Muster zur Ausschreibung? Liste aus {k, want, is, ok}
 export const openTenders = S => S.tenders.filter(t => t.phase !== 'done');
 export function fits(t, d, s) {
-  const T = D.TENDERS[t.kind], is = STAT(d, s), role = T.heli ? !!d.heli : d.heli ? false : T.prof ? d.mil === D.PROFILES[T.prof].d.mil : T.kit ? d.mil === (T.kit === 'militaer' ? 'transport' : 'see') : !d.mil && d.comfort > 0;
+  const T = D.TENDERS[t.kind], is = STAT(d, s), role = T.heli ? !!d.heli : d.heli ? false : T.wasser ? d.wasser === T.wasser : T.prof ? d.mil === D.PROFILES[T.prof].d.mil : T.kit ? d.mil === (T.kit === 'militaer' ? 'transport' : 'see') : !d.mil && d.comfort > 0;
   const rows = Object.entries(t.need).map(([k, want]) => ({ k, want, is: is[k], ok: D.NEEDS[k][2] < 0 ? is[k] <= want : is[k] >= want })); return { role, rows, ok: role && (t.kind !== 'transport' || d.door === 3) && rows.every(r => r.ok) };
 }
 export const tenderModels = (S, t) => S.models.filter(m => m.phase === 'serie' && !m.retired && (D.TENDERS[t.kind].kit ? m.kit === D.TENDERS[t.kind].kit : !m.kit) && fits(t, m.d, m.s).role);
@@ -731,7 +757,7 @@ function schau(S) {
 export function presentShow(S, id) {
   const m = model(S, +id); if (!S.show || !m) return 'Die Schau ist vorbei.'; const c = showCost(m); if (S.cash < c) return 'Dafür fehlt Geld.'; pay(S, c); S.show = null;
   const a = showAppeal(S, m) * (.85 + rnd(S) * .3), rep = Math.round(2 + a * 7); m.shown = S.day; S.rep = clamp(S.rep + rep, 0, 100); let n = 0;
-  if (m.phase === 'serie' && !m.d.mil) for (const seg of Object.keys(D.SEGMENTS)) { const v = valueFor(seg, m.d, m.s, S) * ageFactor(S, m); if (v <= 0 || !segOpen(S, seg) || n >= 1 + Math.round(a * 2) || S.inquiries.length >= 8) continue; n++; const Q = D.SEGMENTS[seg].qty, qty = Q[0] + Math.floor(rnd(S) * (Q[1] - Q[0] + 1)); S.inquiries.push({ id: S.nextId++, seg, cust: pick(S, D.NAMES[seg]), mid: m.id, qty, field: m.s.runway + 100, will: Math.round(v * (.97 + rnd(S) * .16) / 100) * 100, guess: Math.round(v / 100) * 100, pat: 3, until: S.day + 60 }); }
+  if (m.phase === 'serie' && !m.d.mil) for (const seg of Object.keys(D.SEGMENTS)) { const v = valueFor(seg, m.d, m.s, S) * ageFactor(S, m); if (v <= 0 || !segOpen(S, seg) || n >= 1 + Math.round(a * 2) || S.inquiries.length >= 8) continue; n++; const Q = D.SEGMENTS[seg].qty, qty = Q[0] + Math.floor(rnd(S) * (Q[1] - Q[0] + 1)); S.inquiries.push({ id: S.nextId++, seg, cust: pick(S, D.NAMES[seg]), mid: m.id, qty, field: platz(m, seg) + 100, will: Math.round(v * (.97 + rnd(S) * .16) / 100) * 100, guess: Math.round(v / 100) * 100, pat: 3, until: S.day + 60 }); }
   const t = `${a > .75 ? 'Das Publikum tobt' : a > .45 ? 'Viel Applaus' : 'Freundlicher Applaus'} für ${m.name}. Dein Ruf steigt um ${rep} Punkte${n ? `, und ${n === 1 ? 'ein Kunde meldet sich' : n + ' Kunden melden sich'} gleich am Stand` : ''}.`;
   log(S, t, 'good'); S.inbox.push({ type: 'flight', stop: 1, mid: m.id, test: 'schau', cond: 'klar', site: 'home', result: 'ok', text: t }); return null;
 }

@@ -203,3 +203,17 @@ console.log('OK Klappen');
   T.einstellen(R, 'vk', T.bewerber(R, 'vk')[0].id); R.deleg.verkauf = true; assert.ok(T.abgegeben(R, 'verkauf')); T.entlassen(R, 'vk'); assert.ok(!T.abgegeben(R, 'verkauf') && !R.deleg.verkauf);
 }
 console.log('OK Führungskräfte');
+
+/* ---------- Wasserflugzeuge ---------- */
+{
+  const { film, uebergabe } = await import('../js/flug.js'), S = G.newGame({ name: 'W', loc: 'mitte', diff: 'normal', seed: 4 }); S.cash = 9e8; S.day = 12 * 365; for (const k of ['schwimmer', 'flugboot', 'ganzmetall', 'fahrwerk', 'turboprop', 'klappen', 'druckkabine']) S.research.done[k] = 1;
+  for (const p of ['busch', 'boot', 'loesch']) for (const amph of [false, true]) { const d = G.fresh(p); d.amph = amph; d.wx = G.autoBalance(d, S); const s = G.computeStats(d, S), c = s.matTotal + s.labor * G.wageWork(S) / 30, seg = { busch: 'busch', boot: 'insel' }[p]; assert.equal(s.block.length, 0, p); assert.ok(!s.warns.some(w => w.bad), p); if (seg) { const q = G.valueFor(seg, d, s, S) / c; console.log(p, amph, s.wasser, s.runway, q.toFixed(2)); assert.ok(q > 1.4 && q < 2.4, p); } assert.equal(G.valueFor('airline', d, s, S) > 0, p !== 'loesch' && amph);
+    const u = { len: d.len, span: d.span, ground: 2.9, kiel: 2.3, tief: .5, gearZ: 1.6, gearX: [0, 3], belly: 2.3 };
+    for (const [t, w, r] of [['erstflug', 'klar', 'ok'], ['seegang', 'wolkig', 'ok'], ['seegang', 'wolkig', 'flaw'], ['regen', 'regen', 'flaw'], ['schnee', 'schnee', 'ok'], ['stall', 'klar', 'ok'], ['erstflug', 'klar', 'grounded'], ['erstflug', 'klar', 'crash'], ['schau', 'klar', 'ok']]) for (let sd = 1; sd < 12; sd++) { const f = film(d, s, u, t, w, r, sd); for (const q of f.S) { for (const b of q.B) assert.ok(b.every(Number.isFinite), `${p} ${t}`); if (q.see) assert.ok(q.B.every(b => b[1] > 1 && Math.abs(b[3]) < .6), `${p} ${t} ${q.art} taucht`); if (q.art === 'start') assert.ok(q.ev.some(e => e[0] === 'ab'), `${p} ${amph} ${t} ${sd} hebt ab`); if (q.art === 'landung') assert.ok(q.ev.some(e => e[0] === 'auf'), `${p} ${t} ${sd} setzt auf`); } }
+    const h = uebergabe(d, s, u, 'klar', 3, { x: 0, tor: 16, bahn: 92 }); assert.equal(h.S.some(q => q.see), !amph); }
+  // Ohne Wasserplatz geht nichts, danach durch alle Tests bis zum Verkauf
+  const d = G.fresh('busch'); d.name = 'Reiher'; d.wx = G.autoBalance(d, S); assert.match(G.startProject(S, d), /Wasserplatz/); S.halls.push({ b: 'hafen', n: 0, p: 1 }); assert.equal(G.startProject(S, d), null); S.engineers = 30; S.workers = 40; const m = S.models[0]; assert.ok(G.testsOf(m).includes('seegang') && !G.testsOf(m).includes('abbruch'));
+  for (let i = 0; i < 2600 && m.sold < 3; i++) { G.tick(S); S.inbox = []; S.cash = 9e8; if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { const c = D.TESTS[id].cond; G.planTest(S, m, id, c === 'schnee' || c === 'kalt' ? 'frost' : c === 'regen' ? 'kap' : undefined); break; } for (const q of [...S.inquiries]) { assert.equal(q.seg, 'busch'); G.bid(S, q, Math.floor(q.will)); } } assert.ok(m.sold >= 3);
+  for (let y = 1950; y < 2030; y += 7) for (const seg of ['busch', 'insel']) for (let s = 0; s < 8; s++) assert.equal(G.computeStats(G.rivalDesign({ seg, y, s: s * 977 + y }), S).block.length, 0, seg + y);
+}
+console.log('OK Wasserflugzeuge');

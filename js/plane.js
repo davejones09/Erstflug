@@ -1,6 +1,7 @@
 // Baut aus einem Entwurf das 3D-Flugzeug. Nase zeigt nach +x, oben ist +y.
 // Der Rumpf entsteht aus Querschnitten: Ober- und Unterkante, Breite und "Eckigkeit" je Station.
 import * as THREE from '../vendor/three.module.min.js';
+import { wasserteile } from './schwimmer.js';
 import { buildHeli } from './heli.js';
 import { buildWing } from './nur.js';
 import { nase, scheiben } from './nase.js';
@@ -274,7 +275,7 @@ export function buildPlane(d, liv = {}) {
   if (d.lack && !kannLack(d)) d = { ...d, lack: null }; const LF = d.lack ? farben(liv) : null, rolle = (k, alt) => LF ? LF[k] : alt;
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const E = ENGINES[d.engine], jet = E.type === 'jet', tp = E.type === 'tp' || E.type === 'el', pr = (E.prop || 0) / 2, R = d.dia / 2, F = form(d), L = d.len, twin = d.engCount > 1, radial = !E.type && E.kw > 300, small = F.small, high = d.wingPos === 'hoch';
-  const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group() };
+  const parts = { frame: new THREE.Group(), skin: null, wings: new THREE.Group(), tail: new THREE.Group(), engines: new THREE.Group(), gear: new THREE.Group(), jacks: new THREE.Group(), see: new THREE.Group(), dolly: new THREE.Group() };
 
   // Gerippe: Spanten und Stringer in der echten Rumpfform
   const fm = d.mats.rumpf === 'holz' ? frameM() : frameS(), ringPts = x => { const c = F.at(x), o = []; for (let j = 0; j < 20; j++) { const [y, z] = F.pt(c, j / 20 * Math.PI * 2); o.push(V(-x, c.m + (y - c.m) * .95, z * .95)); } return o; };
@@ -405,20 +406,21 @@ export function buildPlane(d, liv = {}) {
   }
 
   // Fahrwerk
-  const wr = small ? .2 : F.big ? Math.min(.62, .3 + d.dia * .05) : .2 + d.dia * .12, gy = Math.min(-R - .3 - wr, propY - pr - .22, wy - .42 - wr), gx = -(xw + root0 * .56 + Math.tan(sw) * d.span * .1), spats = small && !d.retract && d.comfort > 0, fairC = liv.base || (small ? '#f3f2ec' : liv.color);
-  const ez = Math.max(R + pr + .3, half * .3), gz = twin && !high && !jet ? ez : jet ? Math.max(R + .6, half * (F.big ? .17 : .19)) : Math.max(R + .5, d.span * .095);
+  const ws = d.wasser && !jet, wr = small ? .2 : F.big ? Math.min(.62, .3 + d.dia * .05) : .2 + d.dia * .12, gy0 = Math.min(-R - .3 - wr, propY - pr - .22, wy - .42 - wr), gx = -(xw + root0 * .56 + Math.tan(sw) * d.span * .1), spats = small && !d.retract && d.comfort > 0, fairC = liv.base || (small ? '#f3f2ec' : liv.color);
+  const WT = ws ? wasserteile(d, F, { R, gx, wr, propY, pr, liv, H: { std, rod, wheel }, high, leX, wzY, ch: q => root0 * fix(q) }) : null, gy = WT ? WT.gy : gy0; if (WT) { parts.gear = WT.G.gear; parts.see = WT.G.see; parts.dolly = WT.G.dolly; }
+  const ez = Math.max(R + pr + .3, half * .3), gz = WT ? WT.gz : twin && !high && !jet ? ez : jet ? Math.max(R + .6, half * (F.big ? .17 : .19)) : Math.max(R + .5, d.span * .095);
   const spat = (x, y, z, r) => { const o = loft([[r * 1.75, .02, .01, .01], [r * 1.45, 0, r * .5, r * .34], [r * .7, 0, r * .84, r * .5], [0, .02, r * .9, r * .52], [-r * 1.1, .06, r * .55, r * .36], [-r * 2.5, .14, .015, .015]], fairC); o.position.set(x, y + r * .22, z); const s = loft([[r * 1.4, 0, .02, r * .1], [0, 0, .03, r * .55], [-r * 1.6, .05, .02, r * .1]], liv.color); s.position.set(x, y + r * .25, z); parts.gear.add(o, s); };
-  for (const z of [1, -1]) {
+  if (!WT) for (const z of [1, -1]) {
     const hub = V(gx, gy + wr, z * gz); parts.gear.add(wheel(wr, hub.x, hub.y, hub.z)); if (!small) parts.gear.add(wheel(wr, hub.x, hub.y, hub.z + z * wr * (F.big ? 1.1 : .78))); if (F.big && L > 36) { const bog = (x, zz) => { for (const k of [-1.15, 1.15]) for (const m of [-.55, .55]) parts.gear.add(wheel(wr, x + k * wr, gy + wr, zz + m * wr)); }; for (const k of [-2.3, 2.3]) for (const m of [0, 1.1]) parts.gear.add(wheel(wr, gx + k * wr, gy + wr, hub.z + z * m * wr)); parts.gear.add(rod(V(gx - 2.3 * wr, gy + wr, hub.z + z * wr * .55), V(gx + 2.3 * wr, gy + wr, hub.z + z * wr * .55), .09, dark())); if (L > 55) { bog(gx - 3.1, z * R * .6); parts.gear.add(rod(V(gx - 3.1, F.at(-gx + 3.1).b + .3, z * R * .55), V(gx - 3.1, gy + wr, z * R * .6), .14, dark())); } }
     if (high) { const c = F.at(-gx), a = V(gx, c.b + .14, z * c.w * .72); parts.gear.add(rod(a, hub.clone().add(V(0, .02, -z * wr * .3)), small ? .035 : .07, small ? steel() : dark(), 1.9)); if (!small) parts.gear.add(rod(V(gx + .1, c.b + c.m * .2 + R * .5, z * c.w * .98), hub.clone().add(V(0, .05, -z * .05)), .05, steel())); }
     else { const t = V(gx + .04, wzY(gz) - .02, z * gz * (twin ? 1 : .97)), i = z * (small ? -wr * .42 : wr * .39); parts.gear.add(rod(t, V(gx, lerp(t.y, hub.y, .55), z * gz), small ? .05 : .085, dark()), rod(V(gx, lerp(t.y, hub.y, .5), z * gz), V(gx, hub.y, z * gz), small ? .034 : .055, steel()), rod(V(gx, hub.y, z * gz), V(gx, hub.y, z * gz + i), .03, steel())); if (!small) parts.gear.add(rod(V(gx - .7, wzY(gz) - .1, z * gz), V(gx, lerp(t.y, hub.y, .6), z * gz), .035, steel())); }
     if (spats) spat(gx, gy + wr, z * gz, wr);
   }
-  const nx = -(small ? (twin ? L * .1 : F.fw * .62) : F.nose * (F.big ? .98 : .78)), nw = wr * .82, nc = F.at(-nx), ny = gy + nw; if (F.big) parts.gear.add(wheel(nw, nx, ny, nw * .55), wheel(nw, nx, ny, -nw * .55)); else parts.gear.add(wheel(nw, nx, ny, 0)); parts.gear.add(rod(V(nx + .05, nc.b + .08, 0), V(nx + .01, ny + nw * 1.12, 0), small ? .045 : .07, dark()), rod(V(nx + .01, ny + nw * 1.5, 0), V(nx + .01, ny + nw * 1.1, 0), .032, steel()));
-  for (const z of [1, -1]) parts.gear.add(rod(V(nx + .01, ny + nw * 1.14, 0), V(nx, ny + nw * .9, z * nw * .42), .02, steel()), rod(V(nx, ny + nw * .95, z * nw * .42), V(nx, ny, z * nw * .42), .02, steel())); if (spats) spat(nx, ny, 0, nw);
+  const nx = WT ? WT.nx : -(small ? (twin ? L * .1 : F.fw * .62) : F.nose * (F.big ? .98 : .78)), nw = wr * .82, nc = F.at(-nx), ny = gy + nw; if (WT) ; else if (F.big) parts.gear.add(wheel(nw, nx, ny, nw * .55), wheel(nw, nx, ny, -nw * .55)); else parts.gear.add(wheel(nw, nx, ny, 0)); if (!WT) parts.gear.add(rod(V(nx + .05, nc.b + .08, 0), V(nx + .01, ny + nw * 1.12, 0), small ? .045 : .07, dark()), rod(V(nx + .01, ny + nw * 1.5, 0), V(nx + .01, ny + nw * 1.1, 0), .032, steel()));
+  if (!WT) for (const z of [1, -1]) parts.gear.add(rod(V(nx + .01, ny + nw * 1.14, 0), V(nx, ny + nw * .9, z * nw * .42), .02, steel()), rod(V(nx, ny + nw * .95, z * nw * .42), V(nx, ny, z * nw * .42), .02, steel())); if (spats) spat(nx, ny, 0, nw);
   for (const x of [L * .3, L * .72]) { const c = F.at(x); parts.jacks.add(rod(V(-x, gy, 0), V(-x, c.b, 0), .3, std('jack', { color: 0xe0a526, roughness: .6 }), 1, .06)); }
   parts.jacks.visible = false;
-  body.add(parts.frame, parts.skin, parts.wings, parts.tail, parts.engines, parts.gear, parts.jacks); body.position.set(L * .4, 0, 0);
+  body.add(parts.frame, parts.skin, parts.wings, parts.tail, parts.engines, parts.gear, parts.jacks, parts.see, parts.dolly); body.position.set(L * .4, 0, 0);
   const shared = new Set([disk]);
   root.userData = {
     blitz: bc.material, ground: -gy, len: L, span: d.span, wy, parts,
@@ -429,16 +431,17 @@ export function buildPlane(d, liv = {}) {
     bend(a) { const y = z => a * (Math.max(0, Math.abs(z) - R) / (half - R)) ** 2; for (const o of wm) { const p = o.geometry.attributes.position, b = o.userData.p0 ??= p.array.slice(); for (let i = 0; i < p.count; i++) p.setY(i, b[i * 3 + 1] + y(b[i * 3 + 2])); p.needsUpdate = true; } for (const g of [parts.engines, parts.wings]) for (const o of g.children) if (!wm.includes(o)) { o.userData.y0 ??= o.position.y; o.position.y = o.userData.y0 + y(o.position.z); } },
     // q: 0 eingefahren .. 1 Landestellung, t: Störklappen
     klappen(q, t = 0) { if (q === this.kq && t === this.kt) return; this.kq = q; this.kt = t; for (const k of kl) k.stellen(q, t); }, hatKlappen: kP.length > 0,
-    gearUp(on) { if (d.retract) parts.gear.visible = !on; },
+    dolly(on) { parts.dolly.visible = on; }, kiel: WT?.kiel, tief: WT?.tief,
+    gearUp(on) { if (d.retract || ws) parts.gear.visible = !on; },
     // q = 1 ausgefahren .. 0 eingefahren
     gearQ(q) { parts.gear.visible = q > .04; parts.gear.scale.y = Math.max(.04, q); parts.gear.position.y = (1 - q) * Math.min(0, wy) * .6; },
-    gearX: [gx + L * .4, nx + L * .4], gearZ: gz, belly: R * (F.big ? 1.12 : 1.02), tail: (() => { let a = .35; for (let i = 0; i <= 12; i++) { const x = lerp(-gx + 1, L, i / 12); if (x + gx > L * .08) a = Math.min(a, Math.atan2(F.at(x).b - gy, x + gx)); } return a * .9; })(),
+    gearX: [gx + L * .4, nx + L * .4], gearZ: gz, belly: WT ? WT.kiel : R * (F.big ? 1.12 : 1.02), tail: WT ? .18 : (() => { let a = .35; for (let i = 0; i <= 12; i++) { const x = lerp(-gx + 1, L, i / 12); if (x + gx > L * .08) a = Math.min(a, Math.atan2(F.at(x).b - gy, x + gx)); } return a * .9; })(),
     // p: Baufortschritt 0..1
     stage(p) {
       const fin = p >= .86; if (!fin && !primed) primed = paint(d, liv, true, F);
       parts.frame.visible = p < .86 && p < .4; parts.skin.material = fin ? painted : primed;
       const q = clamp((p - .12) / .26, 0, 1); parts.skin.visible = q > 0; fg.setDrawRange(0, q >= 1 ? total : Math.floor(F.SN * q) * F.SM * 6);
-      parts.jacks.visible = p < .62; parts.gear.visible = p >= .62; parts.wings.visible = p >= .42; wm.forEach(w => w.material = fin ? wingM : wingP);
+      parts.jacks.visible = p < .62; parts.gear.visible = parts.dolly.visible = p >= .62; parts.see.visible = p >= (d.wasser === 'boot' ? .36 : .62); parts.wings.visible = p >= .42; wm.forEach(w => w.material = fin ? wingM : wingP);
       parts.tail.visible = p >= .54; tm.forEach(o => o.material = fin ? o.userData.m : tP); parts.engines.visible = p >= .72;
     },
     dispose() { const own = new Set([painted, primed, wingM, wingP, tM, finM, tP, spinM]); root.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m && !shared.has(m) && !Object.values(mats).includes(m)) own.add(m); }); own.forEach(m => { if (!m) return; m.map?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }); },
