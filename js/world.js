@@ -331,7 +331,14 @@ export class World {
     if (this.low || !this.bild.ok) { this.r.render(szene, this.cam); return; } const q = this.r.getDrawingBufferSize(new THREE.Vector2()); this.bild.groesse(q.x, q.y); const e = this.bild.mEnd.uniforms, n = szene === this.scene && this.w === 'nacht'; e.glanz.value = szene === this.studio ? .035 : n ? .2 : .08; e.rand.value = szene === this.studio ? .18 : .32; this.bild.render(szene, this.cam, this.t);
   }
   // Zu langsame Geräte bekommen schrittweise weniger Bildpunkte
-  tempo(dt) { if (!this.auto || document.hidden) return; const a = this.tp ??= { n: 0, s: 0 }; a.n++; a.s += dt; if (a.s < 2.5) return; const ms = a.s / a.n * 1000; a.n = a.s = 0; const v = this.skala; if (ms > 30 && v > .55) this.skala = Math.max(.55, v * .84); else if (ms < 17.5 && v < 1 && (a.hoch = (a.hoch || 0) + 1) > 4) { this.skala = Math.min(1, v * 1.1); a.hoch = -20; } if (v !== this.skala) this.resize(); }
+  // Stillstand (Rechtsklickmenü, Fensterwechsel, Laden) zählt nicht. Erst nach zweimal Ruckeln sinkt die Auflösung, läuft es wieder rund, steigt sie.
+  tempo(dt) {
+    if (!this.auto || document.hidden) { this.tp = null; return; } const a = this.tp ??= { n: 0, s: 0, lahm: 0, gut: 0, warte: 2 }; if (dt > .15) { a.n = a.s = 0; if ((a.stock = (a.stock || 0) + 1) < 8) return; dt = .15; } else a.stock = 0;
+    a.n++; a.s += dt; if (a.s < 2.5) return; const ms = a.s / a.n * 1000, v = this.skala; a.n = a.s = 0; if (ms > 30) { a.lahm++; a.gut = 0; } else { a.lahm = 0; a.gut = ms < 21 ? a.gut + 1 : 0; }
+    if (a.lahm >= 2 && v > .55) { this.skala = Math.max(.55, v * .84); a.lahm = 0; if (a.hoch) a.warte = Math.min(40, a.warte * 2); a.hoch = 0; } else if (a.gut >= a.warte && v < 1) { this.skala = Math.min(1, v * 1.19); a.gut = 0; a.hoch = 1; } if (v !== this.skala) this.resize();
+  }
+  // 'auto' oder fester Anteil der Auflösung
+  schaerfe(v) { this.auto = v === 'auto'; this.skala = this.auto ? 1 : +v; this.tp = null; this.resize(); }
   frame(speed) {
     const rd = this.clock.getDelta(), dt = Math.min(.05, rd); this.tempo(Math.min(.25, rd)); this.t += dt; const t = this.t;
     if (this.flight) this.stepFlight(dt); else if (this.walk?.on) this.walk.step(dt); else {
