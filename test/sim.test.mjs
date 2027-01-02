@@ -184,3 +184,22 @@ console.log('OK Zukunft');
   const d = G.fresh('linie'); assert.equal(G.klappenArt(d, S), 'einfach'); S.research.done.klappen = 1; assert.equal(G.klappenArt(d, S), 'spalt'); S.cash = 1e7; d.name = 'K'; d.wx = G.autoBalance(d, S); assert.equal(G.startProject(S, d), null); assert.equal(S.models[0].d.klappen, 'spalt');
 }
 console.log('OK Klappen');
+
+/* ---------- Führungskräfte ---------- */
+{
+  const T = await import('../js/team.js'), S0 = G.newGame({ name: 'T', loc: 'mitte', diff: 'normal', seed: 21 });
+  assert.equal(T.wirkung(S0).dev, 1); assert.equal(T.lohn(S0), 0); const alt = JSON.parse(JSON.stringify(S0)); delete alt.team; delete alt.deleg; G.migrate(alt); assert.deepEqual(alt.team, { ing: null, werk: null, vk: null });
+  for (let d = 0; d < 36500; d += 120) for (const r of ['ing', 'werk', 'vk']) { const L = T.bewerber({ ...S0, day: d, weg: [] }, r); assert.equal(L.length, 3); assert.equal(new Set(L.map(p => p.name)).size, 3); assert.equal(new Set(L.map(p => p.zug)).size, 3); for (const p of L) assert.ok(p.lohn > 500 && p.alter < 60 && T.gesicht(p).length > 500 && !T.gesicht(p).includes('undefined')); }
+  // Dieselbe Firma dreimal: Spieler macht alles selbst, mit Führungskräften an seiner Seite, oder er gibt alles ab
+  const lauf = (seed, art, st = 2, jahre = 9) => { const S = G.newGame({ name: 'T', loc: 'mitte', diff: 'normal', seed }); S.cash = 9e5; const d = G.fresh('schule'); d.name = 'Spatz'; d.wx = G.autoBalance(d, S); assert.equal(G.startProject(S, d), null); S.engineers = 8; S.workers = 14; T.regel(S).rest = 250000;
+    if (art) for (const r of ['ing', 'werk', 'vk']) { const p = T.bewerber(S, r)[st - 1]; assert.equal(T.einstellen(S, r, p.id), null); } if (art === 'ab') for (const a of Object.keys(T.AUFGABEN)) S.deleg[a] = true;
+    let zweit = 0; for (let i = 0; i < jahre * 365 && !S.over; i++) { G.tick(S); S.inbox = []; assert.ok(Number.isFinite(S.cash)); if (i === 1100) { const e = G.fresh('reise'); e.name = 'Star'; e.wx = G.autoBalance(e, S); zweit = G.startProject(S, e); }
+      if (art !== 'ab') { for (const m of S.models) if (m.phase === 'test' && !m.job) for (const id of G.testsOf(m)) if (!G.canTest(S, m, id)) { const c = D.TESTS[id].cond; G.planTest(S, m, id, c === 'schnee' || c === 'kalt' ? 'frost' : c === 'regen' ? 'kap' : undefined); break; }
+        for (const q of [...S.inquiries]) if (q.will > T.kosten(S, q) * 1.2) G.bid(S, q, Math.floor(q.will * .99)); if (i % 30 === 0) { const X = { ...S, team: { werk: { name: '', log: [] } } }; T.personal(X); S.workers = X.workers; S.cash = X.cash; } } }
+    return { zweit, kasse: Math.round(S.cash), umsatz: Math.round(S.revenue), serie: S.models.map(m => m.cert), verkauft: S.models.map(m => m.sold), fo: Object.keys(S.research.done).length, leute: S.workers, tat: S.tat, ruf: Math.round(S.rep), spaet: S.orders.filter(o => o.due < S.day).length }; };
+  for (const s of [3, 8, 21, 40]) for (const [a, st] of [['', 0], ['bei', 2], ['ab', 1], ['ab', 2]]) { const r = lauf(s, a, st); console.log(s, a || 'allein', st, JSON.stringify(r)); if (a === 'ab') { assert.ok(r.serie.every(Boolean)); assert.ok(r.verkauft[0] > 10); } }
+  // Ruhestand, Erfahrung, Entlassung
+  const R = G.newGame({ name: 'R', loc: 'mitte', diff: 'normal', seed: 5 }); R.cash = 9e7; T.einstellen(R, 'ing', T.bewerber(R, 'ing')[0].id); const st = R.team.ing.stern; R.team.ing.ep = 1459; G.tick(R); assert.equal(R.team.ing.stern, st + 1); R.team.ing.alter = 66; G.tick(R); assert.equal(R.team.ing, null); assert.ok(R.inbox.some(e => e.go === 'team'));
+  T.einstellen(R, 'vk', T.bewerber(R, 'vk')[0].id); R.deleg.verkauf = true; assert.ok(T.abgegeben(R, 'verkauf')); T.entlassen(R, 'vk'); assert.ok(!T.abgegeben(R, 'verkauf') && !R.deleg.verkauf);
+}
+console.log('OK Führungskräfte');
