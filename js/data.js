@@ -440,3 +440,5 @@ Object.assign(PROFILES, {
     d: { wasser: 'boot', amph: true, seats: 0, len: 19.6, dia: 2.7, nose: .5, tail: .6, span: 28.5, chord: 3.3, sweep: 0, wingPos: 'hoch', wx: .38, tailType: 'T', engCount: 2, engine: 't20', fuel: 3200, cargo: 5000, cockpit: 1, comfort: 0, door: 2, retract: true, win: 'rund' } },
 });
 TENDERS.loesch = { name: 'Löschflugzeug der Forstbehörde', prof: 'loesch', wasser: 'boot', from: 1961, qty: [3, 9], days: 900, need: { runway: 1.12, range: .7, cargo: .85 }, text: 'Nach einem schlimmen Waldbrandsommer soll Wasser direkt aus den Seen auf das Feuer.' };
+
+Object.assign(FLAWS, { ausbruch: { name: 'Bricht beim Ausrollen zur Seite aus', test: 'abbruch', fix: 45 }, fahrwerk: { name: 'Fahrwerk sitzt falsch zum Schwerpunkt', test: 'abbruch', fix: 90, severe: 1 }, spur: { name: 'Kippelt auf dem schmalen Fahrwerk', test: 'abbruch', fix: 55 } });
